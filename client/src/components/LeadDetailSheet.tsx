@@ -72,7 +72,7 @@ export default function LeadDetailSheet({ id, open, onOpenChange }: { id: number
   const createActivity = trpc.crm.activities.create.useMutation({ onSuccess: () => { toast.success("Interação registrada."); setInteractionOpen(false); setInteraction({ channel: "outro", interactionType: "outro", note: "", outcome: "", occurredAt: "" }); invalidateLead(); }, onError: error => toast.error(error.message) });
   const clearContactForm = () => { setContactName(""); setContactRole(""); setContactPhone(""); setEditingContactId(null); };
 
-  if (!lead && !isLoading) return <Sheet open={open} onOpenChange={onOpenChange}><SheetContent className="border-white/10 bg-[#171512] text-stone-100" /></Sheet>;
+  if (!lead && !isLoading) return <Sheet open={open} onOpenChange={onOpenChange}><SheetContent className="border-white/10 bg-[#171512] text-stone-100"><SheetHeader className="sr-only"><SheetTitle>Oportunidade indisponível</SheetTitle><SheetDescription>A oportunidade selecionada não foi encontrada ou não está mais disponível.</SheetDescription></SheetHeader></SheetContent></Sheet>;
   const followUp = relativeFollowUp(lead?.nextFollowUpAt);
   const channels = [
     { label: "Telefone", value: lead?.phone, kind: "phone" as const, icon: <MessageCircle className="h-4 w-4" /> },

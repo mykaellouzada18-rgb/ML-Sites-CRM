@@ -87,3 +87,4 @@
 - [x] Exibir pontuação, classificação, fatores, filtros e ordenação nas listagens comerciais.
 - [x] Criar a seção Qualificação da oportunidade na ficha detalhada com critérios, pendências e observações.
 - [x] Cobrir regras e fluxos de qualificação com testes, validar responsividade e salvar a atualização.
+- [x] Corrigir o DialogContent sem título acessível no estado vazio da ficha de oportunidade e cobrir a regressão.

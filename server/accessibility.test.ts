@@ -46,6 +46,12 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(detailSheet).toContain("createContact.mutate");
   });
 
+  it("mantém título acessível mesmo quando a ficha de oportunidade está indisponível", () => {
+    expect(detailSheet).toContain("Oportunidade indisponível");
+    expect(detailSheet).toContain("SheetHeader className=\"sr-only\"");
+    expect(detailSheet).toContain("A oportunidade selecionada não foi encontrada");
+  });
+
   it("mantém no painel detalhado as seções e ações comerciais solicitadas", () => {
     ["Contatos e presença digital", "Informações comerciais", "Qualificação do lead", "Histórico de interações", "Próximo contato", "Registrar interação"].forEach(label => expect(detailSheet).toContain(label));
     expect(detailSheet).toContain("ACTIVITY_CHANNELS");
