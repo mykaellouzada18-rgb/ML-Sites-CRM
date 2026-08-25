@@ -20,6 +20,23 @@ export function calculateCommercialMetrics(deals: CommercialDeal[]) {
   };
 }
 
+export function calculatePipelineSummary(deals: CommercialDeal[]) {
+  const commercial = calculateCommercialMetrics(deals);
+  const count = (stage: PipelineStage) => deals.filter(deal => deal.stage === stage).length;
+  const stageValue = (stage: PipelineStage) => commercial.stageSummary.find(item => item.stage === stage)?.value ?? 0;
+  return {
+    totalOpportunities: deals.length,
+    newLeads: count("novo"),
+    interested: count("interessado"),
+    negotiation: count("negociacao"),
+    proposals: count("proposta_enviada"),
+    closed: count("ganho"),
+    lost: count("perdido"),
+    totalInNegotiation: stageValue("negociacao"),
+    totalClosed: commercial.totalSold,
+  };
+}
+
 export type FollowUpCandidate = { id: number; nextFollowUpAt: Date | null };
 
 export function buildFollowUpNotifications(candidates: FollowUpCandidate[], existing: Set<string>, now: Date) {

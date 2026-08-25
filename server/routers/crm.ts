@@ -11,6 +11,10 @@ const stageSchema = z.enum(PIPELINE_STAGES);
 const interestSchema = z.enum(INTEREST_LEVELS);
 const qualificationSchema = z.enum(QUALIFICATION_LEVELS);
 const leadSortSchema = z.enum(LEAD_SORT_OPTIONS);
+const pipelineFiltersSchema = z.object({
+  query: z.string().max(255).optional(), stage: stageSchema.optional(), sourceId: z.number().int().positive().optional(), city: z.string().max(120).optional(), segment: z.string().max(160).optional(),
+  qualification: qualificationSchema.optional(), minPotential: z.number().min(0).optional(), maxPotential: z.number().min(0).optional(),
+}).refine(input => input.minPotential === undefined || input.maxPotential === undefined || input.minPotential <= input.maxPotential, { message: "A faixa de valor é inválida.", path: ["maxPotential"] });
 const nullableDate = z.coerce.date().nullable().optional();
 
 function userSessionToken(header: string | undefined) {
@@ -48,7 +52,7 @@ export const crmRouter = router({
     delete: protectedProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ ctx, input }) => { await db.deleteLead(ctx.user.id, input.id); return { success: true }; }),
   }),
   pipeline: router({
-    list: protectedProcedure.query(({ ctx }) => db.listLeads(ctx.user.id)),
+    list: protectedProcedure.input(pipelineFiltersSchema.optional()).query(({ ctx, input }) => db.getPipeline(ctx.user.id, input)),
     move: protectedProcedure.input(z.object({ id: z.number().int().positive(), stage: stageSchema })).mutation(async ({ ctx, input }) => {
       await db.moveOpportunity(ctx.user.id, input.id, input.stage);
       return { success: true };

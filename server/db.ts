@@ -16,7 +16,7 @@ import {
 import { PIPELINE_STAGES, SOURCE_LABELS, type LeadSortOption, type PipelineStage, type QualificationLevel } from "../shared/crm";
 import { createDemoProspectingResults, PROSPECTING_CHANNEL_LABELS, type ProspectingChannel } from "../shared/prospecting";
 import { calculateOpportunityQualification, decideProspectingImport, removalGuard, stageNotificationTitle } from "../shared/crm-rules";
-import { buildFollowUpNotifications, calculateCommercialMetrics } from "../shared/crm-metrics";
+import { buildFollowUpNotifications, calculateCommercialMetrics, calculatePipelineSummary } from "../shared/crm-metrics";
 import { searchGooglePlaces } from "./integrations/googlePlaces";
 import { ENV } from "./_core/env";
 
@@ -194,7 +194,7 @@ export async function getDashboard(ownerId: number) {
   };
 }
 
-export type LeadFilters = { query?: string; stage?: PipelineStage; sourceId?: number; city?: string; interestLevel?: string; qualification?: QualificationLevel; sortBy?: LeadSortOption };
+export type LeadFilters = { query?: string; stage?: PipelineStage; sourceId?: number; city?: string; segment?: string; minPotential?: number; maxPotential?: number; interestLevel?: string; qualification?: QualificationLevel; sortBy?: LeadSortOption };
 
 export async function listLeads(ownerId: number, filters: LeadFilters = {}) {
   const db = await getDb();
@@ -220,13 +220,25 @@ export async function listLeads(ownerId: number, filters: LeadFilters = {}) {
     });
     return { ...row, qualification };
   });
-  const filteredRows = filters.qualification ? qualifiedRows.filter(row => row.qualification.classification === filters.qualification) : qualifiedRows;
+  const filteredRows = qualifiedRows.filter(row => {
+    if (filters.qualification && row.qualification.classification !== filters.qualification) return false;
+    if (filters.segment && !row.segment?.toLocaleLowerCase("pt-BR").includes(filters.segment.toLocaleLowerCase("pt-BR"))) return false;
+    const potentialValue = Number(row.potentialValue ?? 0);
+    if (filters.minPotential !== undefined && potentialValue < filters.minPotential) return false;
+    if (filters.maxPotential !== undefined && potentialValue > filters.maxPotential) return false;
+    return true;
+  });
   const sortBy = filters.sortBy ?? "most_recent";
   return filteredRows.sort((left, right) => {
     if (sortBy === "score_desc") return right.qualification.score - left.qualification.score || Number(right.updatedAt) - Number(left.updatedAt);
     if (sortBy === "score_asc") return left.qualification.score - right.qualification.score || Number(right.updatedAt) - Number(left.updatedAt);
     return Number(right.updatedAt) - Number(left.updatedAt);
   });
+}
+
+export async function getPipeline(ownerId: number, filters: LeadFilters = {}) {
+  const leads = await listLeads(ownerId, { ...filters, sortBy: "most_recent" });
+  return { leads, summary: calculatePipelineSummary(leads) };
 }
 
 export async function getLeadDetail(ownerId: number, opportunityId: number) {

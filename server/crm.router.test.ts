@@ -4,6 +4,7 @@ import type { TrpcContext } from "./_core/context";
 const db = vi.hoisted(() => ({
   createLead: vi.fn(async () => ({ companyId: 10, opportunityId: 20 })),
   listLeads: vi.fn(async () => []),
+  getPipeline: vi.fn(async () => ({ leads: [], summary: { totalOpportunities: 0 } })),
   updateLead: vi.fn(async () => undefined),
   moveOpportunity: vi.fn(async () => undefined),
   createActivity: vi.fn(async () => undefined),
@@ -50,5 +51,11 @@ describe("fluxos comerciais do roteador CRM", () => {
     const caller = crmRouter.createCaller(createContext());
     await expect(caller.leads.list({ qualification: "alta", sortBy: "score_desc", query: "clínica" })).resolves.toEqual([]);
     expect(db.listLeads).toHaveBeenCalledWith(7, { qualification: "alta", sortBy: "score_desc", query: "clínica" });
+  });
+
+  it("encaminha os filtros comerciais para o Pipeline sem criar uma consulta paralela", async () => {
+    const caller = crmRouter.createCaller(createContext());
+    await expect(caller.pipeline.list({ stage: "interessado", sourceId: 4, city: "Bauru", segment: "clínica", qualification: "alta", minPotential: 1000, maxPotential: 5000 })).resolves.toMatchObject({ leads: [], summary: { totalOpportunities: 0 } });
+    expect(db.getPipeline).toHaveBeenCalledWith(7, { stage: "interessado", sourceId: 4, city: "Bauru", segment: "clínica", qualification: "alta", minPotential: 1000, maxPotential: 5000 });
   });
 });

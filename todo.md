@@ -93,3 +93,10 @@
 - [x] Dar destaque escaneável a pontuação, nível e fatores principais na listagem de oportunidades.
 - [x] Validar o refinamento em desktop e mobile, preservar acessibilidade e salvar a atualização visual.
 - [x] Remover da listagem os fatores textuais e os pontos individuais, preservando pontuação total e classificação.
+- [x] Mapear dados existentes e etapas comerciais reutilizáveis para o Pipeline.
+- [x] Criar consultas protegidas com filtros e resumo calculado do Pipeline a partir dos dados reais.
+- [x] Estruturar cartões Kanban com dados comerciais, prioridade, contato e acesso ao detalhe existente.
+- [x] Destacar a etapa Interessado e criar indicadores de volume e valores por estágio.
+- [x] Validar movimentação, filtros, responsividade e testes automatizados do Pipeline.
+- [x] Executar uma verificação controlada da consulta persistente do Pipeline com filtros e resumo real, sem alterar dados do CRM.
+- [ ] Validar manualmente, em sessão autenticada, a abertura do detalhe e a movimentação de uma oportunidade no novo Pipeline.

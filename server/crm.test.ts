@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PIPELINE_STAGES, STAGE_META, openPipelineStages } from "../shared/crm";
 import { calculateOpportunityQualification, decideProspectingImport, findImportedCompanyDuplicate, mapProspectingResultForCompany, removalGuard, stageNotificationTitle } from "../shared/crm-rules";
-import { buildFollowUpNotifications, calculateCommercialMetrics } from "../shared/crm-metrics";
+import { buildFollowUpNotifications, calculateCommercialMetrics, calculatePipelineSummary } from "../shared/crm-metrics";
 
 describe("domínio do pipeline comercial", () => {
   it("mantém todas as etapas com metadados de interface", () => {
@@ -41,6 +41,14 @@ describe("domínio do pipeline comercial", () => {
     expect(metrics.conversionRate).toBe(25);
     expect(metrics.openDeals).toBe(2);
     expect(metrics.stageSummary.find(item => item.stage === "negociacao")).toMatchObject({ count: 1, value: 5000 });
+  });
+
+  it("resume o Pipeline com os estágios e valores comerciais exibidos no Kanban", () => {
+    const summary = calculatePipelineSummary([
+      { stage: "novo", potentialValue: "1000" }, { stage: "interessado", potentialValue: "2500" }, { stage: "negociacao", potentialValue: "4000" },
+      { stage: "proposta_enviada", potentialValue: "6000" }, { stage: "ganho", potentialValue: "8000", closedValue: "7500" }, { stage: "perdido", potentialValue: "3000" },
+    ]);
+    expect(summary).toMatchObject({ totalOpportunities: 6, newLeads: 1, interested: 1, negotiation: 1, proposals: 1, closed: 1, lost: 1, totalInNegotiation: 4000, totalClosed: 7500 });
   });
 
   it("cria avisos para acompanhamentos próximos ou atrasados sem duplicar no mesmo dia", () => {
