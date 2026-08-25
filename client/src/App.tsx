@@ -9,6 +9,7 @@ import Activities from "./pages/Activities";
 import Dashboard from "./pages/Dashboard";
 import Leads from "./pages/Leads";
 import Pipeline from "./pages/Pipeline";
+import Prospecting from "./pages/Prospecting";
 import Settings from "./pages/Settings";
 
 function Router() {
@@ -17,6 +18,7 @@ function Router() {
     <DashboardLayout><Switch>
       <Route path={"/"} component={Dashboard} />
       <Route path={"/leads"} component={Leads} />
+      <Route path={"/prospeccao"} component={Prospecting} />
       <Route path={"/pipeline"} component={Pipeline} />
       <Route path={"/atividades"} component={Activities} />
       <Route path={"/configuracoes"} component={Settings} />

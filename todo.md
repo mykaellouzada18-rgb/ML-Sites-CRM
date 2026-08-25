@@ -47,7 +47,20 @@
 - [x] Criar edição manual do próximo contato e respectiva observação.
 - [x] Preparar avisos internos para mudanças relevantes sem implementar automação de follow-up ou integrações externas.
 - [x] Validar a página detalhada em desktop e mobile sem alterar dashboard, pipeline ou formulário de criação.
-- [ ] Salvar e entregar a página detalhada de empresa e oportunidade.
+- [x] Salvar e entregar a página detalhada de empresa e oportunidade.
 - [x] Cobrir por testes os fluxos de etapa, interação e próximo contato do painel detalhado.
 - [x] Disponibilizar uma prévia de desenvolvimento não publicada para revisar visualmente o painel detalhado com dados de referência.
 - [x] Corrigir a hierarquia e o espaçamento do cabeçalho do painel detalhado em tela móvel.
+- [x] Definir o modelo de pesquisas, resultados demonstrativos, fontes e histórico de prospecção.
+- [x] Criar tabelas e contratos para pesquisas, resultados e importação deduplicada de empresas.
+- [x] Adicionar Prospecção ao menu lateral e criar a página Central de Prospecção no padrão visual atual.
+- [x] Criar configurador com segmento, cidade, UF, fontes múltiplas, prioridade sem site e quantidade de resultados.
+- [x] Criar carregamento demonstrativo, resultados claramente identificados como demonstração e indicadores de prospecção.
+- [x] Criar seleção de resultados, resumo da pesquisa e histórico persistido de consultas.
+- [x] Implementar a importação individual e em lote de empresas com prevenção de duplicidade por nome ou telefone.
+- [x] Preencher os dados de empresa e oportunidade com a origem selecionada no momento da importação.
+- [x] Testar a Central de Prospecção em desktop e mobile sem alterar as páginas existentes do CRM.
+- [ ] Salvar e entregar a Central de Prospecção.
+- [x] Adicionar testes de contrato para pesquisa demonstrativa e importação deduplicada da Central de Prospecção.
+- [x] Garantir um estado de carregamento mínimo e visível antes dos resultados demonstrativos da busca.
+- [x] Validar visualmente as páginas existentes do CRM após a inclusão da Central de Prospecção.

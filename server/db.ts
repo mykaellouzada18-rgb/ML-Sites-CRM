@@ -8,10 +8,13 @@ import {
   InsertUser,
   notifications,
   opportunities,
+  prospectingResults,
+  prospectingSearches,
   prospectingSources,
   users,
 } from "../drizzle/schema";
 import { PIPELINE_STAGES, SOURCE_LABELS, type PipelineStage } from "../shared/crm";
+import { createDemoProspectingResults, PROSPECTING_CHANNEL_LABELS, type ProspectingChannel } from "../shared/prospecting";
 import { removalGuard, stageNotificationTitle } from "../shared/crm-rules";
 import { buildFollowUpNotifications, calculateCommercialMetrics } from "../shared/crm-metrics";
 import { ENV } from "./_core/env";
@@ -56,6 +59,87 @@ export async function getUserByOpenId(openId: string) {
 const asNumber = (value: string | null | undefined) => Number(value ?? 0);
 const money = (value: number | undefined | null) => value === undefined || value === null ? null : value.toFixed(2);
 const defaultSources = Object.entries(SOURCE_LABELS).map(([key, name]) => ({ key, name }));
+
+type ProspectingSearchInput = { segment: string; city: string; state: string; sourceKeys: ProspectingChannel[]; prioritizeWithoutWebsite: boolean; requestedResults: number };
+
+const parseSourceKeys = (value: string) => {
+  try { return JSON.parse(value) as ProspectingChannel[]; } catch { return []; }
+};
+
+export async function runProspectingSearch(ownerId: number, input: ProspectingSearchInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  await new Promise<void>(resolve => setTimeout(resolve, 700));
+  const demoResults = createDemoProspectingResults(input.segment, input.city, input.sourceKeys).slice(0, Math.min(input.requestedResults, 4));
+  const searchResult = await db.insert(prospectingSearches).values({
+    ownerId, segment: input.segment, city: input.city, state: input.state, sourceKeys: JSON.stringify(input.sourceKeys),
+    prioritizeWithoutWebsite: input.prioritizeWithoutWebsite, requestedResults: input.requestedResults, totalFound: demoResults.length,
+    withoutWebsiteCount: demoResults.filter(result => !result.website).length, withWhatsappCount: demoResults.filter(result => Boolean(result.whatsapp)).length,
+    withInstagramCount: demoResults.filter(result => Boolean(result.instagram)).length, isDemo: true,
+  });
+  const searchId = Number(searchResult[0].insertId);
+  if (demoResults.length) await db.insert(prospectingResults).values(demoResults.map(result => ({
+    searchId, name: result.name, segment: input.segment, city: input.city, state: input.state, phone: result.phone, whatsapp: result.whatsapp ?? null,
+    instagram: result.instagram ?? null, website: result.website ?? null, googleMapsUrl: result.googleMapsUrl ?? null, linkedinUrl: result.linkedinUrl ?? null,
+    sourceKey: result.sourceKey, sourceLabel: PROSPECTING_CHANNEL_LABELS[result.sourceKey], opportunity: result.opportunity, notes: result.notes,
+  })));
+  return getProspectingSearch(ownerId, searchId);
+}
+
+export async function getProspectingSearch(ownerId: number, searchId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const search = (await db.select().from(prospectingSearches).where(and(eq(prospectingSearches.id, searchId), eq(prospectingSearches.ownerId, ownerId))).limit(1))[0];
+  if (!search) return null;
+  const results = await db.select().from(prospectingResults).where(eq(prospectingResults.searchId, searchId)).orderBy(prospectingResults.id);
+  return { ...search, sourceKeys: parseSourceKeys(search.sourceKeys), results };
+}
+
+export async function listProspectingHistory(ownerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const searches = await db.select().from(prospectingSearches).where(eq(prospectingSearches.ownerId, ownerId)).orderBy(desc(prospectingSearches.createdAt)).limit(12);
+  return searches.map(search => ({ ...search, sourceKeys: parseSourceKeys(search.sourceKeys) }));
+}
+
+export async function importProspectingResults(ownerId: number, resultIds: number[]) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  await ensureDefaultSources(ownerId);
+  const selected = await db.select({
+    result: prospectingResults, searchId: prospectingSearches.id,
+  }).from(prospectingResults).innerJoin(prospectingSearches, eq(prospectingResults.searchId, prospectingSearches.id))
+    .where(and(eq(prospectingSearches.ownerId, ownerId), inArray(prospectingResults.id, resultIds)));
+  let imported = 0; let skipped = 0;
+  for (const row of selected) {
+    const result = row.result;
+    if (result.importedCompanyId) { skipped += 1; continue; }
+    const duplicateCondition = result.phone ? or(eq(companies.name, result.name), eq(companies.phone, result.phone)) : eq(companies.name, result.name);
+    const duplicate = (await db.select({ id: companies.id }).from(companies).where(and(eq(companies.ownerId, ownerId), duplicateCondition)).limit(1))[0];
+    const source = (await db.select({ id: prospectingSources.id }).from(prospectingSources).where(and(eq(prospectingSources.ownerId, ownerId), eq(prospectingSources.key, result.sourceKey))).limit(1))[0];
+    if (duplicate) {
+      await db.update(prospectingResults).set({ importedCompanyId: duplicate.id, importedAt: new Date() }).where(eq(prospectingResults.id, result.id));
+      skipped += 1;
+      continue;
+    }
+    if (!source) throw new Error("A fonte selecionada não está disponível para importação.");
+    const companyInsert = await db.insert(companies).values({
+      ownerId, name: result.name, segment: result.segment ?? null, city: result.city ?? null, state: result.state ?? null, phone: result.phone ?? null,
+      whatsapp: result.whatsapp ?? null, instagram: result.instagram ?? null, website: result.website ?? null, googleMapsUrl: result.googleMapsUrl ?? null,
+      linkedinUrl: result.linkedinUrl ?? null, sourceId: source.id, notes: result.notes ?? "Importado da Central de Prospecção (demonstração).",
+    });
+    const companyId = Number(companyInsert[0].insertId);
+    const opportunityInsert = await db.insert(opportunities).values({ ownerId, companyId, title: `Oportunidade — ${result.name}`, stage: "novo", potentialValue: "0" });
+    await db.insert(notifications).values({ ownerId, opportunityId: Number(opportunityInsert[0].insertId), kind: "opportunity_created", title: "Nova oportunidade importada", body: `${result.name}: importada pela Central de Prospecção.` });
+    await db.update(prospectingResults).set({ importedCompanyId: companyId, importedAt: new Date() }).where(eq(prospectingResults.id, result.id));
+    imported += 1;
+  }
+  if (imported) {
+    const searchIds = Array.from(new Set(selected.map(row => row.searchId)));
+    for (const searchId of searchIds) await db.update(prospectingSearches).set({ importedCount: sql`${prospectingSearches.importedCount} + ${imported}` }).where(eq(prospectingSearches.id, searchId));
+  }
+  return { imported, skipped };
+}
 
 export async function getDashboard(ownerId: number) {
   const db = await getDb();

@@ -24,6 +24,46 @@ export const prospectingSources = mysqlTable("prospectingSources", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, table => [index("sources_owner_idx").on(table.ownerId), uniqueIndex("sources_owner_key_idx").on(table.ownerId, table.key)]);
 
+export const prospectingSearches = mysqlTable("prospectingSearches", {
+  id: int("id").autoincrement().primaryKey(),
+  ownerId: int("ownerId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  segment: varchar("segment", { length: 160 }).notNull(),
+  city: varchar("city", { length: 120 }).notNull(),
+  state: varchar("state", { length: 2 }).notNull(),
+  sourceKeys: text("sourceKeys").notNull(),
+  prioritizeWithoutWebsite: boolean("prioritizeWithoutWebsite").default(true).notNull(),
+  requestedResults: int("requestedResults").notNull().default(50),
+  totalFound: int("totalFound").notNull().default(0),
+  withoutWebsiteCount: int("withoutWebsiteCount").notNull().default(0),
+  withWhatsappCount: int("withWhatsappCount").notNull().default(0),
+  withInstagramCount: int("withInstagramCount").notNull().default(0),
+  importedCount: int("importedCount").notNull().default(0),
+  isDemo: boolean("isDemo").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [index("searches_owner_idx").on(table.ownerId), index("searches_created_idx").on(table.createdAt)]);
+
+export const prospectingResults = mysqlTable("prospectingResults", {
+  id: int("id").autoincrement().primaryKey(),
+  searchId: int("searchId").notNull().references(() => prospectingSearches.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 255 }).notNull(),
+  segment: varchar("segment", { length: 160 }),
+  city: varchar("city", { length: 120 }),
+  state: varchar("state", { length: 2 }),
+  phone: varchar("phone", { length: 32 }),
+  whatsapp: varchar("whatsapp", { length: 32 }),
+  instagram: varchar("instagram", { length: 255 }),
+  website: varchar("website", { length: 500 }),
+  googleMapsUrl: varchar("googleMapsUrl", { length: 500 }),
+  linkedinUrl: varchar("linkedinUrl", { length: 500 }),
+  sourceKey: varchar("sourceKey", { length: 80 }).notNull(),
+  sourceLabel: varchar("sourceLabel", { length: 160 }).notNull(),
+  opportunity: varchar("opportunity", { length: 20 }).notNull().default("media"),
+  notes: text("notes"),
+  importedCompanyId: int("importedCompanyId").references(() => companies.id, { onDelete: "set null" }),
+  importedAt: timestamp("importedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [index("results_search_idx").on(table.searchId), index("results_imported_idx").on(table.importedCompanyId)]);
+
 export const companies = mysqlTable("companies", {
   id: int("id").autoincrement().primaryKey(),
   ownerId: int("ownerId").notNull().references(() => users.id, { onDelete: "cascade" }),

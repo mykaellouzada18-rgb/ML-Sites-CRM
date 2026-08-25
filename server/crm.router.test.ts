@@ -6,6 +6,8 @@ const db = vi.hoisted(() => ({
   updateLead: vi.fn(async () => undefined),
   moveOpportunity: vi.fn(async () => undefined),
   createActivity: vi.fn(async () => undefined),
+  runProspectingSearch: vi.fn(async () => ({ id: 81, results: [] })),
+  importProspectingResults: vi.fn(async () => ({ imported: 2, skipped: 1 })),
 }));
 
 vi.mock("./db", () => db);
@@ -33,5 +35,13 @@ describe("fluxos comerciais do roteador CRM", () => {
     expect(db.updateLead).toHaveBeenCalledWith(7, 20, expect.objectContaining({ stage: "qualificado", proposalValue: 4000, nextFollowUpNote: "Retomar proposta com o decisor" }));
     expect(db.moveOpportunity).toHaveBeenCalledWith(7, 20, "proposta_enviada");
     expect(db.createActivity).toHaveBeenCalledWith(7, expect.objectContaining({ opportunityId: 20, companyId: 10, type: "ligacao", channel: "telefone", interactionType: "proposta" }));
+  });
+
+  it("encaminha pesquisa demonstrativa e importação selecionada para a camada persistente", async () => {
+    const caller = crmRouter.createCaller(createContext());
+    await expect(caller.prospecting.search({ segment: "Barbearia", city: "São José do Rio Preto", state: "SP", sourceKeys: ["google_maps", "instagram"], prioritizeWithoutWebsite: true, requestedResults: 50 })).resolves.toEqual({ id: 81, results: [] });
+    await expect(caller.prospecting.import({ resultIds: [901, 902, 903] })).resolves.toEqual({ imported: 2, skipped: 1 });
+    expect(db.runProspectingSearch).toHaveBeenCalledWith(7, expect.objectContaining({ segment: "Barbearia", city: "São José do Rio Preto", sourceKeys: ["google_maps", "instagram"], requestedResults: 50 }));
+    expect(db.importProspectingResults).toHaveBeenCalledWith(7, [901, 902, 903]);
   });
 });

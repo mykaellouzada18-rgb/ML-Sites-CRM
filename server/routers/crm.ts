@@ -2,6 +2,7 @@ import { parse as parseCookie } from "cookie";
 import { z } from "zod";
 import { COOKIE_NAME } from "../../shared/const";
 import { ACTIVITY_CHANNELS, ACTIVITY_TYPES, INTERACTION_TYPES, INTEREST_LEVELS, PIPELINE_STAGES } from "../../shared/crm";
+import { PROSPECTING_CHANNELS } from "../../shared/prospecting";
 import * as db from "../db";
 import { createHeartbeatJob, updateHeartbeatJob } from "../_core/heartbeat";
 import { protectedProcedure, router } from "../_core/trpc";
@@ -73,6 +74,15 @@ export const crmRouter = router({
     create: protectedProcedure.input(z.object({ key: z.string().min(2).max(80).regex(/^[a-z0-9_]+$/), name: z.string().min(2).max(160) })).mutation(({ ctx, input }) => db.createSource(ctx.user.id, input)),
     update: protectedProcedure.input(z.object({ id: z.number().int().positive(), name: z.string().min(2).max(160).optional(), isActive: z.boolean().optional() })).mutation(async ({ ctx, input }) => { const { id, ...update } = input; await db.updateSource(ctx.user.id, id, update); return { success: true }; }),
     delete: protectedProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ ctx, input }) => { await db.deleteSource(ctx.user.id, input.id); return { success: true }; }),
+  }),
+  prospecting: router({
+    search: protectedProcedure.input(z.object({
+      segment: z.string().min(2).max(160), city: z.string().min(2).max(120), state: z.string().length(2), sourceKeys: z.array(z.enum(PROSPECTING_CHANNELS)).min(1),
+      prioritizeWithoutWebsite: z.boolean().default(true), requestedResults: z.union([z.literal(25), z.literal(50), z.literal(100), z.literal(250)]).default(50),
+    })).mutation(({ ctx, input }) => db.runProspectingSearch(ctx.user.id, input)),
+    get: protectedProcedure.input(z.object({ id: z.number().int().positive() })).query(({ ctx, input }) => db.getProspectingSearch(ctx.user.id, input.id)),
+    history: protectedProcedure.query(({ ctx }) => db.listProspectingHistory(ctx.user.id)),
+    import: protectedProcedure.input(z.object({ resultIds: z.array(z.number().int().positive()).min(1) })).mutation(({ ctx, input }) => db.importProspectingResults(ctx.user.id, input.resultIds)),
   }),
   activities: router({
     create: protectedProcedure.input(z.object({

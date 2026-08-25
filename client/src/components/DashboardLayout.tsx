@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/sidebar";
 import { startLogin } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
-import { Activity, Bell, Building2, LayoutDashboard, LogOut, PanelLeft, Settings2, Workflow } from "lucide-react";
+import { Activity, Bell, Building2, LayoutDashboard, LogOut, PanelLeft, Search, Settings2, Workflow } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from './DashboardLayoutSkeleton';
@@ -33,6 +33,7 @@ import { formatDate } from "@/lib/crm-format";
 const menuItems = [
   { icon: LayoutDashboard, label: "Visão geral", path: "/" },
   { icon: Building2, label: "Empresas", path: "/leads" },
+  { icon: Search, label: "Prospecção", path: "/prospeccao" },
   { icon: Workflow, label: "Pipeline", path: "/pipeline" },
   { icon: Activity, label: "Atividades", path: "/atividades" },
   { icon: Settings2, label: "Configurações", path: "/configuracoes" },

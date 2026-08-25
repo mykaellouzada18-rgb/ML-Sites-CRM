@@ -54,4 +54,12 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(detailSheet).toContain("Salvar próximo contato");
     expect(detailSheet).toContain("updateLead.mutate({ id: lead.id, stage: next");
   });
+
+  it("mantém a Central de Prospecção identificada, configurável e sem fontes externas reais", () => {
+    const prospecting = source("client/src/pages/Prospecting.tsx");
+    ["Central de Prospecção", "Configurar prospecção", "Resultados da prospecção", "Resumo da prospecção", "Histórico de pesquisas", "Dados de demonstração"].forEach(label => expect(prospecting).toContain(label));
+    expect(prospecting).toContain("Buscar empresas");
+    expect(prospecting).toContain("Adicionar selecionadas ao CRM");
+    expect(prospecting).toContain("Priorizar empresas sem site");
+  });
 });
