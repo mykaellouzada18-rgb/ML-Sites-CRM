@@ -1,17 +1,9 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { relations } from "drizzle-orm";
+import { boolean, decimal, index, int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
+import { ACTIVITY_TYPES, INTEREST_LEVELS, PIPELINE_STAGES } from "../shared/crm";
 
-/**
- * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
- */
 export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
@@ -22,7 +14,139 @@ export const users = mysqlTable("users", {
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
 });
 
+export const prospectingSources = mysqlTable("prospectingSources", {
+  id: int("id").autoincrement().primaryKey(),
+  ownerId: int("ownerId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  key: varchar("key", { length: 80 }).notNull(),
+  name: varchar("name", { length: 160 }).notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => [index("sources_owner_idx").on(table.ownerId), uniqueIndex("sources_owner_key_idx").on(table.ownerId, table.key)]);
+
+export const companies = mysqlTable("companies", {
+  id: int("id").autoincrement().primaryKey(),
+  ownerId: int("ownerId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 255 }).notNull(),
+  segment: varchar("segment", { length: 160 }),
+  city: varchar("city", { length: 120 }),
+  state: varchar("state", { length: 2 }),
+  phone: varchar("phone", { length: 32 }),
+  whatsapp: varchar("whatsapp", { length: 32 }),
+  instagram: varchar("instagram", { length: 255 }),
+  website: varchar("website", { length: 500 }),
+  googleMapsUrl: varchar("googleMapsUrl", { length: 500 }),
+  linkedinUrl: varchar("linkedinUrl", { length: 500 }),
+  sourceId: int("sourceId").references(() => prospectingSources.id, { onDelete: "set null" }),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => [index("companies_owner_idx").on(table.ownerId), index("companies_source_rel_idx").on(table.sourceId)]);
+
+export const contacts = mysqlTable("contacts", {
+  id: int("id").autoincrement().primaryKey(),
+  companyId: int("companyId").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 180 }).notNull(),
+  role: varchar("role", { length: 160 }),
+  email: varchar("email", { length: 320 }),
+  phone: varchar("phone", { length: 32 }),
+  whatsapp: varchar("whatsapp", { length: 32 }),
+  isPrimary: boolean("isPrimary").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => [index("contacts_company_idx").on(table.companyId)]);
+
+export const opportunities = mysqlTable("opportunities", {
+  id: int("id").autoincrement().primaryKey(),
+  ownerId: int("ownerId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  companyId: int("companyId").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 255 }).notNull(),
+  stage: mysqlEnum("stage", PIPELINE_STAGES).notNull().default("novo"),
+  potentialValue: decimal("potentialValue", { precision: 12, scale: 2 }).notNull().default("0"),
+  proposalValue: decimal("proposalValue", { precision: 12, scale: 2 }),
+  closedValue: decimal("closedValue", { precision: 12, scale: 2 }),
+  paymentMethod: varchar("paymentMethod", { length: 120 }),
+  financialStatus: varchar("financialStatus", { length: 120 }),
+  interestLevel: mysqlEnum("interestLevel", INTEREST_LEVELS),
+  needsWebsite: boolean("needsWebsite").default(false).notNull(),
+  needsScheduling: boolean("needsScheduling").default(false).notNull(),
+  needsPaidMedia: boolean("needsPaidMedia").default(false).notNull(),
+  budget: decimal("budget", { precision: 12, scale: 2 }),
+  qualificationNotes: text("qualificationNotes"),
+  lossReason: text("lossReason"),
+  lastContactAt: timestamp("lastContactAt"),
+  nextFollowUpAt: timestamp("nextFollowUpAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => [
+  index("opportunities_owner_idx").on(table.ownerId),
+  index("opportunities_company_idx").on(table.companyId),
+  index("opportunities_stage_idx").on(table.stage),
+  index("opportunities_follow_up_idx").on(table.nextFollowUpAt),
+]);
+
+export const activities = mysqlTable("activities", {
+  id: int("id").autoincrement().primaryKey(),
+  ownerId: int("ownerId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  companyId: int("companyId").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  opportunityId: int("opportunityId").references(() => opportunities.id, { onDelete: "cascade" }),
+  type: mysqlEnum("type", ACTIVITY_TYPES).notNull().default("nota"),
+  note: text("note").notNull(),
+  outcome: varchar("outcome", { length: 255 }),
+  occurredAt: timestamp("occurredAt").defaultNow().notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [index("activities_owner_idx").on(table.ownerId), index("activities_opportunity_idx").on(table.opportunityId)]);
+
+export const notifications = mysqlTable("notifications", {
+  id: int("id").autoincrement().primaryKey(),
+  ownerId: int("ownerId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  opportunityId: int("opportunityId").references(() => opportunities.id, { onDelete: "cascade" }),
+  kind: mysqlEnum("kind", ["follow_up_due", "follow_up_overdue", "stage_change", "opportunity_created"]).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  body: text("body").notNull(),
+  readAt: timestamp("readAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [index("notifications_owner_idx").on(table.ownerId), index("notifications_opportunity_idx").on(table.opportunityId)]);
+
+export const crmPreferences = mysqlTable("crmPreferences", {
+  id: int("id").autoincrement().primaryKey(),
+  ownerId: int("ownerId").notNull().unique().references(() => users.id, { onDelete: "cascade" }),
+  reminderLeadHours: int("reminderLeadHours").notNull().default(24),
+  reminderCheckCron: varchar("reminderCheckCron", { length: 64 }).notNull().default("0 0 12 * * *"),
+  scheduleCronTaskUid: varchar("scheduleCronTaskUid", { length: 65 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const usersRelations = relations(users, ({ many }) => ({
+  companies: many(companies),
+  prospectingSources: many(prospectingSources),
+  opportunities: many(opportunities),
+  activities: many(activities),
+  notifications: many(notifications),
+}));
+
+export const companiesRelations = relations(companies, ({ one, many }) => ({
+  owner: one(users, { fields: [companies.ownerId], references: [users.id] }),
+  sourceRelation: one(prospectingSources, { fields: [companies.sourceId], references: [prospectingSources.id] }),
+  contacts: many(contacts),
+  opportunities: many(opportunities),
+  activities: many(activities),
+}));
+
+export const prospectingSourcesRelations = relations(prospectingSources, ({ one, many }) => ({
+  owner: one(users, { fields: [prospectingSources.ownerId], references: [users.id] }),
+  companies: many(companies),
+}));
+
+export const opportunitiesRelations = relations(opportunities, ({ one, many }) => ({
+  owner: one(users, { fields: [opportunities.ownerId], references: [users.id] }),
+  company: one(companies, { fields: [opportunities.companyId], references: [companies.id] }),
+  activities: many(activities),
+  notifications: many(notifications),
+}));
+
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
-
-// TODO: Add your tables here
+export type Company = typeof companies.$inferSelect;
+export type Opportunity = typeof opportunities.$inferSelect;

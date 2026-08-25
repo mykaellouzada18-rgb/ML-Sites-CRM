@@ -1,0 +1,33 @@
+# Project TODO
+
+- [x] Documentar os domínios do CRM, os estágios do pipeline e a estratégia de notificações de acompanhamento.
+- [x] Avaliar o layout de painel reutilizável fornecido pelo projeto e adaptá-lo à navegação do CRM.
+- [x] Criar o esquema relacional para empresas, contatos, oportunidades, atividades, fontes, notificações e preferências de acompanhamento.
+- [x] Aplicar a migração do banco de dados e implementar consultas e mutações tipadas para o CRM.
+- [x] Implementar a área autenticada com painel lateral responsivo, perfil e atalhos comerciais.
+- [x] Criar dashboard com indicadores de prospecção, conversão, valor potencial, valor vendido e gráficos de pipeline.
+- [x] Criar lista de empresas e contatos com busca, filtros, criação, edição e visualização detalhada.
+- [x] Criar pipeline Kanban com movimentação de oportunidades entre todas as etapas comerciais.
+- [x] Criar tela detalhada da oportunidade com qualificação, valores, histórico de atividades e próximos acompanhamentos.
+- [x] Criar central visual de notificações para acompanhamentos próximos, atrasados e mudanças relevantes no pipeline.
+- [x] Preparar um endpoint seguro e idempotente para a verificação automática periódica de acompanhamentos após a publicação.
+- [x] Adicionar dados de exemplo coerentes exclusivamente para demonstração do MVP e fluxos de estado vazios.
+- [x] Escrever e executar testes unitários para cálculos comerciais e regras de acompanhamento.
+- [x] Verificar os fluxos principais, layout desktop e mobile, acessibilidade básica e erros de compilação.
+- [ ] Salvar uma versão final com todas as tarefas concluídas e orientar a ativação do agendamento de avisos.
+- [x] Exibir o valor vendido e uma visualização gráfica completa de composição do pipeline no dashboard.
+- [x] Adicionar gestão visível de empresas e contatos, com criação e edição de contatos na área detalhada do lead.
+- [x] Completar a edição financeira da oportunidade com valor de proposta, valor fechado e status financeiro.
+- [x] Gerar e exibir notificações internas para mudanças relevantes de etapa no pipeline.
+- [x] Adicionar testes unitários para indicadores comerciais e para a deduplicação de avisos de acompanhamento.
+- [x] Executar validação final de acessibilidade básica e reiniciar o ambiente para confirmar um estado limpo do servidor.
+- [x] Registrar e executar uma auditoria explícita de acessibilidade básica nas telas principais do CRM.
+- [x] Adicionar verificações automatizadas para os controles, rótulos e ações críticas dos fluxos comerciais.
+- [x] Executar testes de contrato das rotas para os fluxos principais de oportunidade e atividade.
+- [x] Criar tabela relacional de fontes de prospecção e ajustar empresas para referenciá-la, preservando a inclusão futura de novas fontes.
+- [x] Adicionar operações tipadas de gestão de empresas, contatos e fontes no backend do CRM.
+- [x] Normalizar o uso de fontes customizadas nos dados de empresas, filtros e formulários do CRM.
+- [x] Completar as operações administrativas de empresas, contatos e fontes, com regras de proteção para registros em uso.
+- [x] Completar as operações administrativas de oportunidades, incluindo atualização e remoção controlada.
+- [x] Remover o campo legado de fonte fixa e tornar a fonte relacional obrigatória em todos os fluxos novos.
+- [x] Adicionar proteção explícita para exclusão de empresas com oportunidades e manter a remoção de contatos limitada à empresa proprietária.

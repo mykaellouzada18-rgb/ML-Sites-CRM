@@ -1,11 +1,23 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, like, lte, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
-import { ENV } from './_core/env';
+import {
+  activities,
+  companies,
+  contacts,
+  crmPreferences,
+  InsertUser,
+  notifications,
+  opportunities,
+  prospectingSources,
+  users,
+} from "../drizzle/schema";
+import { PIPELINE_STAGES, SOURCE_LABELS, type PipelineStage } from "../shared/crm";
+import { removalGuard, stageNotificationTitle } from "../shared/crm-rules";
+import { buildFollowUpNotifications, calculateCommercialMetrics } from "../shared/crm-metrics";
+import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
-// Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
@@ -19,74 +31,397 @@ export async function getDb() {
 }
 
 export async function upsertUser(user: InsertUser): Promise<void> {
-  if (!user.openId) {
-    throw new Error("User openId is required for upsert");
-  }
-
+  if (!user.openId) throw new Error("User openId is required for upsert");
   const db = await getDb();
-  if (!db) {
-    console.warn("[Database] Cannot upsert user: database not available");
-    return;
-  }
-
-  try {
-    const values: InsertUser = {
-      openId: user.openId,
-    };
-    const updateSet: Record<string, unknown> = {};
-
-    const textFields = ["name", "email", "loginMethod"] as const;
-    type TextField = (typeof textFields)[number];
-
-    const assignNullable = (field: TextField) => {
-      const value = user[field];
-      if (value === undefined) return;
-      const normalized = value ?? null;
-      values[field] = normalized;
-      updateSet[field] = normalized;
-    };
-
-    textFields.forEach(assignNullable);
-
-    if (user.lastSignedIn !== undefined) {
-      values.lastSignedIn = user.lastSignedIn;
-      updateSet.lastSignedIn = user.lastSignedIn;
+  if (!db) return;
+  const values: InsertUser = { openId: user.openId, lastSignedIn: user.lastSignedIn ?? new Date() };
+  const updateSet: Record<string, unknown> = { lastSignedIn: values.lastSignedIn };
+  (["name", "email", "loginMethod"] as const).forEach(field => {
+    if (user[field] !== undefined) {
+      values[field] = user[field] ?? null;
+      updateSet[field] = user[field] ?? null;
     }
-    if (user.role !== undefined) {
-      values.role = user.role;
-      updateSet.role = user.role;
-    } else if (user.openId === ENV.ownerOpenId) {
-      values.role = 'admin';
-      updateSet.role = 'admin';
-    }
-
-    if (!values.lastSignedIn) {
-      values.lastSignedIn = new Date();
-    }
-
-    if (Object.keys(updateSet).length === 0) {
-      updateSet.lastSignedIn = new Date();
-    }
-
-    await db.insert(users).values(values).onDuplicateKeyUpdate({
-      set: updateSet,
-    });
-  } catch (error) {
-    console.error("[Database] Failed to upsert user:", error);
-    throw error;
-  }
+  });
+  values.role = user.role ?? (user.openId === ENV.ownerOpenId ? "admin" : "user");
+  updateSet.role = values.role;
+  await db.insert(users).values(values).onDuplicateKeyUpdate({ set: updateSet });
 }
 
 export async function getUserByOpenId(openId: string) {
   const db = await getDb();
-  if (!db) {
-    console.warn("[Database] Cannot get user: database not available");
-    return undefined;
-  }
-
-  const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
-
-  return result.length > 0 ? result[0] : undefined;
+  if (!db) return undefined;
+  return (await db.select().from(users).where(eq(users.openId, openId)).limit(1))[0];
 }
 
-// TODO: add feature queries here as your schema grows.
+const asNumber = (value: string | null | undefined) => Number(value ?? 0);
+const money = (value: number | undefined | null) => value === undefined || value === null ? null : value.toFixed(2);
+const defaultSources = Object.entries(SOURCE_LABELS).map(([key, name]) => ({ key, name }));
+
+export async function getDashboard(ownerId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const [companyCount] = await db.select({ count: sql<number>`count(*)` }).from(companies).where(eq(companies.ownerId, ownerId));
+  const deals = await db.select().from(opportunities).where(eq(opportunities.ownerId, ownerId));
+  const now = new Date();
+  const dayEnd = new Date(now);
+  dayEnd.setHours(23, 59, 59, 999);
+  const commercial = calculateCommercialMetrics(deals);
+  const recentActivities = await db.select({
+    id: activities.id, type: activities.type, note: activities.note, outcome: activities.outcome, occurredAt: activities.occurredAt,
+    companyName: companies.name, opportunityTitle: opportunities.title,
+  }).from(activities).innerJoin(companies, eq(activities.companyId, companies.id)).leftJoin(opportunities, eq(activities.opportunityId, opportunities.id))
+    .where(eq(activities.ownerId, ownerId)).orderBy(desc(activities.occurredAt)).limit(6);
+  const upcomingFollowUps = await db.select({
+    id: opportunities.id, title: opportunities.title, stage: opportunities.stage, nextFollowUpAt: opportunities.nextFollowUpAt,
+    companyName: companies.name, potentialValue: opportunities.potentialValue,
+  }).from(opportunities).innerJoin(companies, eq(opportunities.companyId, companies.id))
+    .where(and(eq(opportunities.ownerId, ownerId), inArray(opportunities.stage, ["novo", "contato_inicial", "aguardando_resposta", "interessado", "qualificado", "negociacao", "proposta_enviada"])))
+    .orderBy(opportunities.nextFollowUpAt).limit(8);
+  const unread = await db.select({ count: sql<number>`count(*)` }).from(notifications).where(and(eq(notifications.ownerId, ownerId), sql`${notifications.readAt} is null`));
+  return {
+    metrics: {
+      companyCount: Number(companyCount?.count ?? 0), totalPotential: commercial.totalPotential, totalSold: commercial.totalSold,
+      conversionRate: commercial.conversionRate,
+      openDeals: commercial.openDeals, wonDeals: commercial.wonDeals,
+      overdueFollowUps: upcomingFollowUps.filter(item => item.nextFollowUpAt && item.nextFollowUpAt < now).length,
+      dueTodayFollowUps: upcomingFollowUps.filter(item => item.nextFollowUpAt && item.nextFollowUpAt >= now && item.nextFollowUpAt <= dayEnd).length,
+      unreadNotifications: Number(unread[0]?.count ?? 0),
+    },
+    stageSummary: commercial.stageSummary, recentActivities, upcomingFollowUps,
+  };
+}
+
+export type LeadFilters = { query?: string; stage?: PipelineStage; sourceId?: number; city?: string; interestLevel?: string };
+
+export async function listLeads(ownerId: number, filters: LeadFilters = {}) {
+  const db = await getDb();
+  if (!db) return [];
+  const conditions = [eq(opportunities.ownerId, ownerId)];
+  if (filters.query) conditions.push(or(like(companies.name, `%${filters.query}%`), like(companies.segment, `%${filters.query}%`))!);
+  if (filters.stage) conditions.push(eq(opportunities.stage, filters.stage));
+  if (filters.sourceId) conditions.push(eq(companies.sourceId, filters.sourceId));
+  if (filters.city) conditions.push(like(companies.city, `%${filters.city}%`));
+  if (filters.interestLevel) conditions.push(eq(opportunities.interestLevel, filters.interestLevel as typeof opportunities.interestLevel.enumValues[number]));
+  return db.select({
+    id: opportunities.id, title: opportunities.title, stage: opportunities.stage, potentialValue: opportunities.potentialValue,
+    proposalValue: opportunities.proposalValue, closedValue: opportunities.closedValue, interestLevel: opportunities.interestLevel,
+    nextFollowUpAt: opportunities.nextFollowUpAt, lastContactAt: opportunities.lastContactAt, updatedAt: opportunities.updatedAt,
+    companyId: companies.id, companyName: companies.name, segment: companies.segment, city: companies.city, state: companies.state,
+    sourceId: companies.sourceId, sourceName: prospectingSources.name, phone: companies.phone, whatsapp: companies.whatsapp,
+  }).from(opportunities).innerJoin(companies, eq(opportunities.companyId, companies.id)).leftJoin(prospectingSources, eq(companies.sourceId, prospectingSources.id)).where(and(...conditions)).orderBy(desc(opportunities.updatedAt));
+}
+
+export async function getLeadDetail(ownerId: number, opportunityId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const lead = (await db.select({
+    id: opportunities.id, title: opportunities.title, stage: opportunities.stage, potentialValue: opportunities.potentialValue,
+    proposalValue: opportunities.proposalValue, closedValue: opportunities.closedValue, paymentMethod: opportunities.paymentMethod,
+    financialStatus: opportunities.financialStatus, interestLevel: opportunities.interestLevel, needsWebsite: opportunities.needsWebsite,
+    needsScheduling: opportunities.needsScheduling, needsPaidMedia: opportunities.needsPaidMedia, budget: opportunities.budget,
+    qualificationNotes: opportunities.qualificationNotes, lossReason: opportunities.lossReason, lastContactAt: opportunities.lastContactAt,
+    nextFollowUpAt: opportunities.nextFollowUpAt, createdAt: opportunities.createdAt, updatedAt: opportunities.updatedAt,
+    companyId: companies.id, companyName: companies.name, segment: companies.segment, city: companies.city, state: companies.state,
+    phone: companies.phone, whatsapp: companies.whatsapp, instagram: companies.instagram, website: companies.website,
+    googleMapsUrl: companies.googleMapsUrl, linkedinUrl: companies.linkedinUrl, sourceId: companies.sourceId, sourceName: prospectingSources.name, notes: companies.notes,
+  }).from(opportunities).innerJoin(companies, eq(opportunities.companyId, companies.id)).leftJoin(prospectingSources, eq(companies.sourceId, prospectingSources.id))
+    .where(and(eq(opportunities.ownerId, ownerId), eq(opportunities.id, opportunityId))).limit(1))[0];
+  if (!lead) return null;
+  const contactRows = await db.select().from(contacts).where(eq(contacts.companyId, lead.companyId)).orderBy(desc(contacts.isPrimary));
+  const activityRows = await db.select().from(activities).where(and(eq(activities.ownerId, ownerId), eq(activities.opportunityId, opportunityId))).orderBy(desc(activities.occurredAt));
+  return { ...lead, contacts: contactRows, activities: activityRows };
+}
+
+export async function createLead(ownerId: number, input: {
+  companyName: string; segment?: string; city?: string; state?: string; phone?: string; whatsapp?: string;
+  sourceId: number; potentialValue?: number; stage?: PipelineStage; nextFollowUpAt?: Date | null; interestLevel?: typeof opportunities.interestLevel.enumValues[number] | null; notes?: string;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  await assertOwnedSource(ownerId, input.sourceId);
+  const companyResult = await db.insert(companies).values({
+    ownerId, name: input.companyName, segment: input.segment ?? null, city: input.city ?? null, state: input.state ?? null,
+    phone: input.phone ?? null, whatsapp: input.whatsapp ?? null, sourceId: input.sourceId, notes: input.notes ?? null,
+  });
+  const companyId = Number(companyResult[0].insertId);
+  const opportunityResult = await db.insert(opportunities).values({
+    ownerId, companyId, title: `Oportunidade — ${input.companyName}`, stage: input.stage ?? "novo", potentialValue: money(input.potentialValue) ?? "0",
+    nextFollowUpAt: input.nextFollowUpAt ?? null, interestLevel: input.interestLevel ?? null,
+  });
+  const opportunityId = Number(opportunityResult[0].insertId);
+  await db.insert(notifications).values({ ownerId, opportunityId, kind: "opportunity_created", title: "Nova oportunidade", body: `${input.companyName}: oportunidade adicionada ao pipeline.` });
+  return { companyId, opportunityId };
+}
+
+export async function updateLead(ownerId: number, opportunityId: number, input: {
+  stage?: PipelineStage; potentialValue?: number; proposalValue?: number | null; closedValue?: number | null; paymentMethod?: string | null; financialStatus?: string | null;
+  interestLevel?: typeof opportunities.interestLevel.enumValues[number] | null; needsWebsite?: boolean; needsScheduling?: boolean; needsPaidMedia?: boolean;
+  budget?: number | null; qualificationNotes?: string | null; lossReason?: string | null; nextFollowUpAt?: Date | null; lastContactAt?: Date | null;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  const previous = input.stage ? await getOpportunityForNotification(ownerId, opportunityId) : null;
+  const update = {
+    ...input,
+    potentialValue: input.potentialValue === undefined ? undefined : input.potentialValue.toFixed(2),
+    proposalValue: input.proposalValue === undefined ? undefined : money(input.proposalValue),
+    closedValue: input.closedValue === undefined ? undefined : money(input.closedValue),
+    budget: input.budget === undefined ? undefined : money(input.budget),
+  };
+  await db.update(opportunities).set(update).where(and(eq(opportunities.id, opportunityId), eq(opportunities.ownerId, ownerId)));
+  if (input.stage && previous && previous.stage !== input.stage) await createStageNotification(ownerId, previous, input.stage);
+}
+
+export async function deleteLead(ownerId: number, opportunityId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  await db.delete(opportunities).where(and(eq(opportunities.ownerId, ownerId), eq(opportunities.id, opportunityId)));
+}
+
+export async function listSources(ownerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  await ensureDefaultSources(ownerId);
+  return db.select().from(prospectingSources).where(eq(prospectingSources.ownerId, ownerId)).orderBy(prospectingSources.name);
+}
+
+export async function ensureDefaultSources(ownerId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  for (const source of defaultSources) {
+    await db.insert(prospectingSources).values({ ownerId, ...source }).onDuplicateKeyUpdate({ set: { name: source.name } });
+  }
+}
+
+export async function createSource(ownerId: number, input: { key: string; name: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  const result = await db.insert(prospectingSources).values({ ownerId, ...input });
+  return { id: Number(result[0].insertId) };
+}
+
+export async function updateCompany(ownerId: number, companyId: number, input: {
+  name?: string; segment?: string | null; city?: string | null; state?: string | null; phone?: string | null; whatsapp?: string | null; instagram?: string | null;
+  website?: string | null; googleMapsUrl?: string | null; linkedinUrl?: string | null; sourceId?: number | null; notes?: string | null;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  if (input.sourceId) await assertOwnedSource(ownerId, input.sourceId);
+  await db.update(companies).set(input).where(and(eq(companies.ownerId, ownerId), eq(companies.id, companyId)));
+}
+
+export async function listCompanies(ownerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({ id: companies.id, name: companies.name, segment: companies.segment, city: companies.city, state: companies.state, phone: companies.phone, whatsapp: companies.whatsapp, sourceId: companies.sourceId, sourceName: prospectingSources.name, createdAt: companies.createdAt })
+    .from(companies).leftJoin(prospectingSources, eq(companies.sourceId, prospectingSources.id)).where(eq(companies.ownerId, ownerId)).orderBy(desc(companies.updatedAt));
+}
+
+export async function getCompany(ownerId: number, companyId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const company = (await db.select().from(companies).where(and(eq(companies.ownerId, ownerId), eq(companies.id, companyId))).limit(1))[0];
+  if (!company) return null;
+  const companyContacts = await listContacts(ownerId, companyId);
+  const companyOpportunities = await db.select().from(opportunities).where(and(eq(opportunities.ownerId, ownerId), eq(opportunities.companyId, companyId))).orderBy(desc(opportunities.updatedAt));
+  return { ...company, contacts: companyContacts, opportunities: companyOpportunities };
+}
+
+export async function createCompany(ownerId: number, input: { name: string; segment?: string; city?: string; state?: string; sourceId: number }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  await assertOwnedSource(ownerId, input.sourceId);
+  const result = await db.insert(companies).values({ ownerId, ...input, segment: input.segment ?? null, city: input.city ?? null, state: input.state ?? null });
+  return { id: Number(result[0].insertId) };
+}
+
+export async function deleteCompany(ownerId: number, companyId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  const linkedOpportunities = await db.select({ count: sql<number>`count(*)` }).from(opportunities).where(and(eq(opportunities.ownerId, ownerId), eq(opportunities.companyId, companyId)));
+  const guard = removalGuard("empresa", Number(linkedOpportunities[0]?.count ?? 0));
+  if (!guard.allowed) throw new Error(guard.message);
+  await db.delete(companies).where(and(eq(companies.ownerId, ownerId), eq(companies.id, companyId)));
+}
+
+export async function listContacts(ownerId: number, companyId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({ id: contacts.id, name: contacts.name, role: contacts.role, email: contacts.email, phone: contacts.phone, whatsapp: contacts.whatsapp, isPrimary: contacts.isPrimary, createdAt: contacts.createdAt })
+    .from(contacts).innerJoin(companies, eq(contacts.companyId, companies.id)).where(and(eq(companies.ownerId, ownerId), eq(contacts.companyId, companyId))).orderBy(desc(contacts.isPrimary), contacts.name);
+}
+
+export async function createContact(ownerId: number, input: { companyId: number; name: string; role?: string; email?: string; phone?: string; whatsapp?: string; isPrimary?: boolean }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  const company = (await db.select({ id: companies.id }).from(companies).where(and(eq(companies.ownerId, ownerId), eq(companies.id, input.companyId))).limit(1))[0];
+  if (!company) throw new Error("Empresa não encontrada");
+  if (input.isPrimary) await db.update(contacts).set({ isPrimary: false }).where(eq(contacts.companyId, input.companyId));
+  const result = await db.insert(contacts).values({ ...input, role: input.role ?? null, email: input.email ?? null, phone: input.phone ?? null, whatsapp: input.whatsapp ?? null, isPrimary: input.isPrimary ?? false });
+  return { id: Number(result[0].insertId) };
+}
+
+export async function updateContact(ownerId: number, contactId: number, input: { name?: string; role?: string | null; email?: string | null; phone?: string | null; whatsapp?: string | null; isPrimary?: boolean }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  const record = (await db.select({ id: contacts.id, companyId: contacts.companyId }).from(contacts).innerJoin(companies, eq(contacts.companyId, companies.id)).where(and(eq(contacts.id, contactId), eq(companies.ownerId, ownerId))).limit(1))[0];
+  if (!record) throw new Error("Contato não encontrado");
+  if (input.isPrimary) await db.update(contacts).set({ isPrimary: false }).where(eq(contacts.companyId, record.companyId));
+  await db.update(contacts).set(input).where(eq(contacts.id, contactId));
+}
+
+export async function deleteContact(ownerId: number, contactId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  const record = (await db.select({ id: contacts.id }).from(contacts).innerJoin(companies, eq(contacts.companyId, companies.id)).where(and(eq(contacts.id, contactId), eq(companies.ownerId, ownerId))).limit(1))[0];
+  if (!record) throw new Error("Contato não encontrado");
+  await db.delete(contacts).where(eq(contacts.id, contactId));
+}
+
+export async function updateSource(ownerId: number, sourceId: number, input: { name?: string; isActive?: boolean }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  await db.update(prospectingSources).set(input).where(and(eq(prospectingSources.ownerId, ownerId), eq(prospectingSources.id, sourceId)));
+}
+
+async function assertOwnedSource(ownerId: number, sourceId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  const source = (await db.select({ id: prospectingSources.id }).from(prospectingSources).where(and(eq(prospectingSources.ownerId, ownerId), eq(prospectingSources.id, sourceId), eq(prospectingSources.isActive, true))).limit(1))[0];
+  if (!source) throw new Error("Fonte de prospecção não encontrada ou inativa.");
+}
+
+export async function deleteSource(ownerId: number, sourceId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  const inUse = await db.select({ count: sql<number>`count(*)` }).from(companies).where(and(eq(companies.ownerId, ownerId), eq(companies.sourceId, sourceId)));
+  const guard = removalGuard("fonte", Number(inUse[0]?.count ?? 0));
+  if (!guard.allowed) throw new Error(guard.message);
+  await db.delete(prospectingSources).where(and(eq(prospectingSources.ownerId, ownerId), eq(prospectingSources.id, sourceId)));
+}
+
+export async function moveOpportunity(ownerId: number, opportunityId: number, stage: PipelineStage) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  const previous = await getOpportunityForNotification(ownerId, opportunityId);
+  if (!previous) throw new Error("Oportunidade não encontrada");
+  await db.update(opportunities).set({ stage }).where(and(eq(opportunities.id, opportunityId), eq(opportunities.ownerId, ownerId)));
+  if (previous.stage !== stage) await createStageNotification(ownerId, previous, stage);
+}
+
+async function getOpportunityForNotification(ownerId: number, opportunityId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  return (await db.select({ id: opportunities.id, stage: opportunities.stage, title: opportunities.title, companyName: companies.name })
+    .from(opportunities).innerJoin(companies, eq(opportunities.companyId, companies.id))
+    .where(and(eq(opportunities.ownerId, ownerId), eq(opportunities.id, opportunityId))).limit(1))[0] ?? null;
+}
+
+async function createStageNotification(ownerId: number, opportunity: NonNullable<Awaited<ReturnType<typeof getOpportunityForNotification>>>, stage: PipelineStage) {
+  const title = stageNotificationTitle(stage);
+  if (!title) return;
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(notifications).values({ ownerId, opportunityId: opportunity.id, kind: "stage_change", title, body: `${opportunity.companyName}: ${opportunity.title}` });
+}
+
+export async function createActivity(ownerId: number, input: { opportunityId: number; companyId: number; type: typeof activities.type.enumValues[number]; note: string; outcome?: string; occurredAt?: Date }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  await db.insert(activities).values({ ownerId, ...input, outcome: input.outcome ?? null, occurredAt: input.occurredAt ?? new Date() });
+  await db.update(opportunities).set({ lastContactAt: input.occurredAt ?? new Date() }).where(and(eq(opportunities.id, input.opportunityId), eq(opportunities.ownerId, ownerId)));
+}
+
+export async function listNotifications(ownerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    id: notifications.id, kind: notifications.kind, title: notifications.title, body: notifications.body, readAt: notifications.readAt, createdAt: notifications.createdAt,
+    opportunityId: notifications.opportunityId, opportunityTitle: opportunities.title, companyName: companies.name,
+  }).from(notifications).leftJoin(opportunities, eq(notifications.opportunityId, opportunities.id)).leftJoin(companies, eq(opportunities.companyId, companies.id))
+    .where(eq(notifications.ownerId, ownerId)).orderBy(desc(notifications.createdAt)).limit(30);
+}
+
+export async function ensurePreferences(ownerId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  await db.insert(crmPreferences).values({ ownerId }).onDuplicateKeyUpdate({ set: { updatedAt: new Date() } });
+  return (await db.select().from(crmPreferences).where(eq(crmPreferences.ownerId, ownerId)).limit(1))[0]!;
+}
+
+export async function saveReminderSchedule(ownerId: number, cron: string, taskUid: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  await db.update(crmPreferences).set({ reminderCheckCron: cron, scheduleCronTaskUid: taskUid }).where(eq(crmPreferences.ownerId, ownerId));
+}
+
+export async function getOwnerForReminderSchedule(taskUid: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const row = (await db.select({ ownerId: crmPreferences.ownerId }).from(crmPreferences).where(eq(crmPreferences.scheduleCronTaskUid, taskUid)).limit(1))[0];
+  return row?.ownerId ?? null;
+}
+
+export async function markNotificationRead(ownerId: number, notificationId: number) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(notifications).set({ readAt: new Date() }).where(and(eq(notifications.ownerId, ownerId), eq(notifications.id, notificationId)));
+}
+
+export async function scanFollowUps(ownerId: number) {
+  const db = await getDb();
+  if (!db) return { created: 0 };
+  const now = new Date();
+  const threshold = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const startOfDay = new Date(now); startOfDay.setHours(0, 0, 0, 0);
+  const candidates = await db.select({ id: opportunities.id, title: opportunities.title, nextFollowUpAt: opportunities.nextFollowUpAt, companyName: companies.name })
+    .from(opportunities).innerJoin(companies, eq(opportunities.companyId, companies.id))
+    .where(and(eq(opportunities.ownerId, ownerId), inArray(opportunities.stage, ["novo", "contato_inicial", "aguardando_resposta", "interessado", "qualificado", "negociacao", "proposta_enviada"]), lte(opportunities.nextFollowUpAt, threshold)));
+  const notificationRows = await db.select({ opportunityId: notifications.opportunityId, kind: notifications.kind }).from(notifications)
+    .where(and(eq(notifications.ownerId, ownerId), gte(notifications.createdAt, startOfDay), inArray(notifications.kind, ["follow_up_due", "follow_up_overdue"])));
+  const existing = new Set(notificationRows.map(row => `${row.opportunityId}-${row.kind}`));
+  const candidateById = new Map(candidates.map(candidate => [candidate.id, candidate]));
+  const rowsToCreate = buildFollowUpNotifications(candidates, existing, now).flatMap(notification => {
+    const candidate = candidateById.get(notification.opportunityId);
+    if (!candidate) return [];
+    return [{ ownerId, opportunityId: candidate.id, kind: notification.kind, title: notification.kind === "follow_up_overdue" ? "Acompanhamento atrasado" : "Acompanhamento próximo", body: `${candidate.companyName}: ${candidate.title}` }];
+  });
+  if (rowsToCreate.length) await db.insert(notifications).values(rowsToCreate);
+  return { created: rowsToCreate.length };
+}
+
+export async function seedDemoData(ownerId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  const existing = await db.select({ count: sql<number>`count(*)` }).from(companies).where(eq(companies.ownerId, ownerId));
+  if (Number(existing[0]?.count ?? 0) > 0) return { seeded: false };
+  await ensureDefaultSources(ownerId);
+  const sourceRows = await db.select({ id: prospectingSources.id, key: prospectingSources.key }).from(prospectingSources).where(eq(prospectingSources.ownerId, ownerId));
+  const sourceIds = new Map(sourceRows.map(source => [source.key, source.id]));
+  const today = new Date();
+  const inDays = (days: number) => new Date(today.getTime() + days * 24 * 60 * 60 * 1000);
+  const fixtureCompanies = [
+    { name: "Clínica Aurora", segment: "Saúde", city: "Curitiba", state: "PR", source: "google_maps" as const, stage: "qualificado" as const, value: 7800, interest: "muito_alto" as const, followUp: inDays(1) },
+    { name: "Lumina Arquitetura", segment: "Arquitetura", city: "São Paulo", state: "SP", source: "instagram" as const, stage: "negociacao" as const, value: 12500, interest: "alto" as const, followUp: inDays(-1) },
+    { name: "Vértice Contábil", segment: "Contabilidade", city: "Belo Horizonte", state: "MG", source: "linkedin" as const, stage: "proposta_enviada" as const, value: 6400, interest: "alto" as const, followUp: inDays(2) },
+    { name: "Norte Studio", segment: "Design", city: "Florianópolis", state: "SC", source: "pesquisa_web" as const, stage: "interessado" as const, value: 4900, interest: "medio" as const, followUp: inDays(4) },
+    { name: "Ponto & Pão", segment: "Gastronomia", city: "Porto Alegre", state: "RS", source: "lead_hunter" as const, stage: "contato_inicial" as const, value: 3600, interest: "medio" as const, followUp: inDays(0) },
+    { name: "Alma Ativa", segment: "Bem-estar", city: "Rio de Janeiro", state: "RJ", source: "google_maps" as const, stage: "ganho" as const, value: 8900, interest: "muito_alto" as const, followUp: null },
+    { name: "Cais Engenharia", segment: "Engenharia", city: "Recife", state: "PE", source: "pesquisa_web" as const, stage: "perdido" as const, value: 11200, interest: "baixo" as const, followUp: null },
+  ];
+  for (const fixture of fixtureCompanies) {
+    const companyResult = await db.insert(companies).values({ ownerId, name: fixture.name, segment: fixture.segment, city: fixture.city, state: fixture.state, sourceId: sourceIds.get(fixture.source) ?? null, phone: "(00) 0000-0000", notes: "Empresa fictícia criada exclusivamente para demonstrar o MVP." });
+    const companyId = Number(companyResult[0].insertId);
+    const opportunityResult = await db.insert(opportunities).values({
+      ownerId, companyId, title: `Projeto digital — ${fixture.name}`, stage: fixture.stage, potentialValue: fixture.value.toFixed(2),
+      proposalValue: fixture.stage === "proposta_enviada" ? fixture.value.toFixed(2) : null, closedValue: fixture.stage === "ganho" ? fixture.value.toFixed(2) : null,
+      interestLevel: fixture.interest, nextFollowUpAt: fixture.followUp, needsWebsite: true, needsScheduling: fixture.stage === "qualificado" || fixture.stage === "negociacao", needsPaidMedia: fixture.stage === "negociacao",
+      qualificationNotes: "Registro de demonstração para visualização do fluxo comercial.",
+    });
+    const opportunityId = Number(opportunityResult[0].insertId);
+    await db.insert(contacts).values({ companyId, name: `Contato ${fixture.name}`, role: "Responsável comercial", email: "contato@exemplo.com", isPrimary: true });
+    await db.insert(activities).values({ ownerId, companyId, opportunityId, type: "nota", note: "Registro inicial criado para a demonstração do CRM.", outcome: "Aguardando próximo passo", occurredAt: today });
+  }
+  await db.insert(crmPreferences).values({ ownerId }).onDuplicateKeyUpdate({ set: { updatedAt: new Date() } });
+  return { seeded: true };
+}

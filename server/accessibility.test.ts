@@ -1,0 +1,36 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const project = resolve(import.meta.dirname, "..");
+const source = (file: string) => readFileSync(resolve(project, file), "utf8");
+
+describe("controles críticos e acessibilidade básica", () => {
+  const globalStyles = source("client/src/index.css");
+  const layout = source("client/src/components/DashboardLayout.tsx");
+  const newLeadDialog = source("client/src/components/NewLeadDialog.tsx");
+  const detailSheet = source("client/src/components/LeadDetailSheet.tsx");
+  const pipeline = source("client/src/pages/Pipeline.tsx");
+
+  it("preserva foco visível e nomes acessíveis nos controles compactos", () => {
+    expect(globalStyles).toContain(":focus-visible");
+    expect(layout).toContain('aria-label="Abrir notificações"');
+    expect(layout).toContain('aria-label="Toggle navigation"');
+  });
+
+  it("mantém rótulos e ações nos formulários comerciais principais", () => {
+    expect(newLeadDialog).toContain("Nome da empresa");
+    expect(newLeadDialog).toContain("Fonte da prospecção");
+    expect(newLeadDialog).toContain("createLead.mutate");
+    expect(detailSheet).toContain("Registrar atividade");
+    expect(detailSheet).toContain("Atualizar oportunidade");
+    expect(detailSheet).toContain("Adicionar contato");
+  });
+
+  it("mantém ações explícitas para movimentação e acompanhamento da oportunidade", () => {
+    expect(pipeline).toContain("move.mutate");
+    expect(detailSheet).toContain("updateLead.mutate");
+    expect(detailSheet).toContain("createActivity.mutate");
+    expect(detailSheet).toContain("createContact.mutate");
+  });
+});

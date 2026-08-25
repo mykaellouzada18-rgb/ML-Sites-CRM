@@ -4,17 +4,25 @@ import NotFound from "@/pages/NotFound";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
-import Home from "./pages/Home";
+import DashboardLayout from "./components/DashboardLayout";
+import Activities from "./pages/Activities";
+import Dashboard from "./pages/Dashboard";
+import Leads from "./pages/Leads";
+import Pipeline from "./pages/Pipeline";
+import Settings from "./pages/Settings";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
-    <Switch>
-      <Route path={"/"} component={Home} />
+    <DashboardLayout><Switch>
+      <Route path={"/"} component={Dashboard} />
+      <Route path={"/leads"} component={Leads} />
+      <Route path={"/pipeline"} component={Pipeline} />
+      <Route path={"/atividades"} component={Activities} />
+      <Route path={"/configuracoes"} component={Settings} />
       <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
       <Route component={NotFound} />
-    </Switch>
+    </Switch></DashboardLayout>
   );
 }
 
@@ -27,7 +35,7 @@ function App() {
   return (
     <ErrorBoundary>
       <ThemeProvider
-        defaultTheme="light"
+        defaultTheme="dark"
         // switchable
       >
         <TooltipProvider>
