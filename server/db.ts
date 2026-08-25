@@ -16,7 +16,7 @@ import {
 import { PIPELINE_STAGES, SOURCE_LABELS, STAGE_META, type LeadSortOption, type PipelineStage, type QualificationLevel } from "../shared/crm";
 import { createDemoProspectingResults, PROSPECTING_CHANNEL_LABELS, type ProspectingChannel } from "../shared/prospecting";
 import { calculateOpportunityQualification, decideProspectingImport, removalGuard, stageChangeActivityNote, stageNotificationTitle } from "../shared/crm-rules";
-import { buildFollowUpNotifications, calculateCommercialMetrics, calculatePipelineSummary } from "../shared/crm-metrics";
+import { buildAutomationAlerts, buildFollowUpNotifications, calculateCommercialMetrics, calculatePipelineSummary } from "../shared/crm-metrics";
 import { searchGooglePlaces } from "./integrations/googlePlaces";
 import { ENV } from "./_core/env";
 
@@ -182,17 +182,17 @@ export async function getDashboard(ownerId: number) {
   }).from(opportunities).innerJoin(companies, eq(opportunities.companyId, companies.id))
     .where(and(eq(opportunities.ownerId, ownerId), inArray(opportunities.stage, ["novo", "contato_inicial", "aguardando_resposta", "interessado", "qualificado", "negociacao", "proposta_enviada"]), sql`${opportunities.nextFollowUpAt} is not null`))
     .orderBy(opportunities.nextFollowUpAt).limit(8);
-  const unread = await db.select({ count: sql<number>`count(*)` }).from(notifications).where(and(eq(notifications.ownerId, ownerId), sql`${notifications.readAt} is null`));
+  const alertOverview = await getCommercialAlerts(ownerId);
   return {
     metrics: {
       companyCount: Number(companyCount?.count ?? 0), totalPotential: commercial.totalPotential, totalSold: commercial.totalSold,
       conversionRate: commercial.conversionRate,
       openDeals: commercial.openDeals, wonDeals: commercial.wonDeals,
-      overdueFollowUps: upcomingFollowUps.filter(item => item.nextFollowUpAt && item.nextFollowUpAt < now).length,
-      dueTodayFollowUps: upcomingFollowUps.filter(item => item.nextFollowUpAt && item.nextFollowUpAt >= now && item.nextFollowUpAt <= dayEnd).length,
-      unreadNotifications: Number(unread[0]?.count ?? 0),
+      overdueFollowUps: alertOverview.summary.overdue,
+      dueTodayFollowUps: alertOverview.summary.today,
+      unreadNotifications: alertOverview.alerts.length,
     },
-    stageSummary: commercial.stageSummary, recentActivities, upcomingFollowUps,
+    stageSummary: commercial.stageSummary, recentActivities, upcomingFollowUps, automationAlerts: alertOverview.alerts,
   };
 }
 
@@ -521,6 +521,33 @@ export async function listActivities(ownerId: number, filters: ActivityFilters =
 
 const openStages = ["novo", "contato_inicial", "aguardando_resposta", "interessado", "qualificado", "negociacao", "proposta_enviada"] as const;
 
+export async function getCommercialAlerts(ownerId: number, filters: Pick<ActivityFilters, "companyId" | "query"> = {}) {
+  const db = await getDb();
+  if (!db) return { alerts: [], summary: { overdue: 0, today: 0, total: 0 } };
+  const conditions = [eq(opportunities.ownerId, ownerId), inArray(opportunities.stage, [...openStages])];
+  if (filters.companyId) conditions.push(eq(opportunities.companyId, filters.companyId));
+  if (filters.query) conditions.push(like(companies.name, `%${filters.query}%`));
+  const [rows, activityRows] = await Promise.all([
+    db.select({ id: opportunities.id, companyId: companies.id, companyName: companies.name, stage: opportunities.stage, needsScheduling: opportunities.needsScheduling, nextFollowUpAt: opportunities.nextFollowUpAt, lastContactAt: opportunities.lastContactAt, updatedAt: opportunities.updatedAt, createdAt: opportunities.createdAt, segment: companies.segment, city: companies.city, state: companies.state, phone: companies.phone, whatsapp: companies.whatsapp, instagram: companies.instagram, website: companies.website, googleMapsUrl: companies.googleMapsUrl, linkedinUrl: companies.linkedinUrl, sourceName: prospectingSources.name })
+      .from(opportunities).innerJoin(companies, eq(opportunities.companyId, companies.id)).leftJoin(prospectingSources, eq(companies.sourceId, prospectingSources.id)).where(and(...conditions)),
+    db.select({ opportunityId: activities.opportunityId, occurredAt: activities.occurredAt, interactionType: activities.interactionType }).from(activities).where(eq(activities.ownerId, ownerId)),
+  ]);
+  const activityByOpportunity = new Map<number, { lastActivityAt: Date; hasInteraction: boolean }>();
+  for (const activity of activityRows) {
+    if (!activity.opportunityId) continue;
+    const prior = activityByOpportunity.get(activity.opportunityId);
+    const isCommercialInteraction = !["oportunidade_criada", "empresa_importada", "qualificacao", "mudanca_etapa", "contato_agendado"].includes(activity.interactionType);
+    activityByOpportunity.set(activity.opportunityId, { lastActivityAt: !prior || activity.occurredAt > prior.lastActivityAt ? activity.occurredAt : prior.lastActivityAt, hasInteraction: Boolean(prior?.hasInteraction || isCommercialInteraction) });
+  }
+  const alerts = buildAutomationAlerts(rows.map(row => {
+    const activity = activityByOpportunity.get(row.id);
+    const qualification = calculateOpportunityQualification({ name: row.companyName, segment: row.segment, city: row.city, state: row.state, phone: row.phone, whatsapp: row.whatsapp, instagram: row.instagram, website: row.website, googleMapsUrl: row.googleMapsUrl, linkedinUrl: row.linkedinUrl, sourceName: row.sourceName, needsScheduling: row.needsScheduling });
+    const lastMovementAt = [row.createdAt, row.updatedAt, row.lastContactAt, activity?.lastActivityAt].filter((value): value is Date => Boolean(value)).sort((left, right) => Number(right) - Number(left))[0] ?? row.createdAt;
+    return { id: row.id, companyId: row.companyId, companyName: row.companyName, stage: row.stage, nextFollowUpAt: row.nextFollowUpAt, qualification: qualification.classification, hasInteraction: activity?.hasInteraction ?? false, lastMovementAt };
+  }));
+  return { alerts, summary: { overdue: alerts.filter(alert => alert.kind === "follow_up_overdue").length, today: alerts.filter(alert => alert.kind === "follow_up_today").length, total: alerts.length } };
+}
+
 export async function listFollowUpAgenda(ownerId: number, filters: ActivityFilters = {}) {
   const db = await getDb();
   if (!db) return [];
@@ -538,14 +565,18 @@ export async function listFollowUpAgenda(ownerId: number, filters: ActivityFilte
 }
 
 export async function getActivityOverview(ownerId: number, filters: ActivityFilters = {}) {
-  const [items, agenda] = await Promise.all([listActivities(ownerId, filters), listFollowUpAgenda(ownerId, filters)]);
+  const [items, agenda, alertOverview] = await Promise.all([listActivities(ownerId, filters), listFollowUpAgenda(ownerId, filters), getCommercialAlerts(ownerId, filters)]);
+  const filteredAgendaSummary = {
+    overdue: agenda.filter(item => item.bucket === "overdue").length,
+    today: agenda.filter(item => item.bucket === "today").length,
+  };
   const db = await getDb();
-  if (!db) return { items, agenda, summary: { interactions: 0, activeOpportunities: 0, overdue: 0, today: 0 } };
+  if (!db) return { items, agenda, alerts: alertOverview.alerts, summary: { interactions: 0, activeOpportunities: 0, overdue: filteredAgendaSummary.overdue, today: filteredAgendaSummary.today } };
   const activeConditions = [eq(opportunities.ownerId, ownerId), inArray(opportunities.stage, [...openStages])];
   if (filters.companyId) activeConditions.push(eq(opportunities.companyId, filters.companyId));
   if (filters.query) activeConditions.push(like(companies.name, `%${filters.query}%`));
   const activeRow = (await db.select({ count: sql<number>`count(*)` }).from(opportunities).innerJoin(companies, eq(opportunities.companyId, companies.id)).where(and(...activeConditions)))[0];
-  return { items, agenda, summary: { interactions: items.length, activeOpportunities: Number(activeRow?.count ?? 0), overdue: agenda.filter(item => item.bucket === "overdue").length, today: agenda.filter(item => item.bucket === "today").length } };
+  return { items, agenda, alerts: alertOverview.alerts, summary: { interactions: items.length, activeOpportunities: Number(activeRow?.count ?? 0), overdue: filteredAgendaSummary.overdue, today: filteredAgendaSummary.today } };
 }
 
 export async function completeFollowUp(ownerId: number, opportunityId: number, input: { outcome?: string; nextFollowUpAt?: Date | null; nextFollowUpNote?: string | null }, responsibleName?: string | null) {

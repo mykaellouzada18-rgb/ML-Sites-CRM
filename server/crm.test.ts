@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PIPELINE_STAGES, STAGE_META, openPipelineStages } from "../shared/crm";
 import { calculateOpportunityQualification, decideProspectingImport, findImportedCompanyDuplicate, mapProspectingResultForCompany, removalGuard, stageChangeActivityNote, stageNotificationTitle } from "../shared/crm-rules";
-import { buildFollowUpNotifications, calculateCommercialMetrics, calculatePipelineSummary } from "../shared/crm-metrics";
+import { buildAutomationAlerts, buildFollowUpNotifications, calculateCommercialMetrics, calculatePipelineSummary } from "../shared/crm-metrics";
 
 describe("domínio do pipeline comercial", () => {
   it("mantém todas as etapas com metadados de interface", () => {
@@ -60,6 +60,28 @@ describe("domínio do pipeline comercial", () => {
       { id: 3, nextFollowUpAt: null },
     ], new Set(["2-follow_up_due"]), now);
     expect(result).toEqual([{ opportunityId: 1, kind: "follow_up_overdue" }]);
+  });
+
+  it("deriva alertas comerciais sem duplicar condições persistentes", () => {
+    const now = new Date("2026-08-25T12:00:00.000Z");
+    const alerts = buildAutomationAlerts([
+      { id: 1, companyId: 1, companyName: "Contato atrasado", stage: "novo", nextFollowUpAt: new Date("2026-08-24T10:00:00.000Z"), qualification: "media", hasInteraction: true, lastMovementAt: new Date("2026-08-24T10:00:00.000Z") },
+      { id: 2, companyId: 2, companyName: "Contato de hoje", stage: "novo", nextFollowUpAt: new Date("2026-08-25T16:00:00.000Z"), qualification: "media", hasInteraction: true, lastMovementAt: new Date("2026-08-24T10:00:00.000Z") },
+      { id: 3, companyId: 3, companyName: "Alta sem contato", stage: "interessado", nextFollowUpAt: null, qualification: "alta", hasInteraction: false, lastMovementAt: new Date("2026-08-17T10:00:00.000Z") },
+      { id: 4, companyId: 4, companyName: "Alta com interação sem próxima ação", stage: "interessado", nextFollowUpAt: null, qualification: "prioridade_maxima", hasInteraction: true, lastMovementAt: new Date("2026-08-24T10:00:00.000Z") },
+    ], now);
+    expect(alerts.filter(alert => alert.kind === "follow_up_overdue")).toHaveLength(1);
+    expect(alerts.filter(alert => alert.kind === "follow_up_today")).toHaveLength(1);
+    expect(alerts.filter(alert => alert.kind === "high_opportunity_no_contact")).toEqual(expect.arrayContaining([
+      expect.objectContaining({ priority: "alta", companyName: "Alta sem contato" }),
+      expect.objectContaining({ priority: "alta", companyName: "Alta com interação sem próxima ação" }),
+    ]));
+    expect(alerts.find(alert => alert.companyName === "Alta com interação sem próxima ação" && alert.kind === "no_next_contact")).toBeUndefined();
+    expect(alerts.find(alert => alert.kind === "stalled_opportunity")).toMatchObject({ daysWithoutMovement: 8 });
+    expect(new Set(alerts.map(alert => alert.key)).size).toBe(alerts.length);
+    expect(buildAutomationAlerts([{ id: 4, companyId: 4, companyName: "Alta com interação sem próxima ação", stage: "interessado", nextFollowUpAt: null, qualification: "prioridade_maxima", hasInteraction: true, lastMovementAt: new Date("2026-08-24T10:00:00.000Z") }], now)).toEqual(
+      buildAutomationAlerts([{ id: 4, companyId: 4, companyName: "Alta com interação sem próxima ação", stage: "interessado", nextFollowUpAt: null, qualification: "prioridade_maxima", hasInteraction: true, lastMovementAt: new Date("2026-08-24T10:00:00.000Z") }], now),
+    );
   });
 
   it("deduplica importações Google por Place ID, telefone normalizado ou nome normalizado", () => {

@@ -114,3 +114,12 @@
 - [x] Reordenar visualmente a navegação lateral para Visão geral, Prospecção, Empresas, Pipeline, Atividades e Configurações.
 - [x] Validar todas as rotas e o destaque ativo após a reorganização do menu.
 - [x] Adicionar cobertura de regressão para a ordem do menu lateral e o vínculo de rota ativa.
+- [x] Mapear oportunidades, agenda, histórico, avisos e indicadores existentes para os alertas internos.
+- [x] Criar regras determinísticas e sem duplicação para atrasos, contatos de hoje, falta de próximo contato, inatividade e alta oportunidade sem contato.
+- [x] Expor uma consulta comercial unificada de alertas e indicadores derivados dos dados reais.
+- [x] Integrar alertas priorizados e ações de abertura/conclusão às áreas de Atividades e Visão Geral.
+- [x] Validar cenários de alertas, resolução ao concluir/reagendar e persistência após recarregar.
+- [x] Validar o reagendamento de contato removendo o alerta anterior sem gerar duplicação.
+- [x] Confirmar visualmente os alertas derivados nas áreas autenticadas de Atividades e Visão Geral após recarregar.
+- [x] Validar de forma automatizada que a mesma entrada comercial gera alertas estáveis nas consultas de Dashboard e Atividades.
+- [x] Confirmar após reinício os alertas nas páginas autenticadas de Visão Geral e Atividades.

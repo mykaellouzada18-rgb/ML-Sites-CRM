@@ -81,6 +81,15 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(leads).not.toContain("factor.label");
   });
 
+  it("mantém os alertas automáticos integrados às áreas comerciais sem uma fonte paralela", () => {
+    const activities = source("client/src/pages/Activities.tsx");
+    const dashboard = source("client/src/pages/Dashboard.tsx");
+    ["Acompanhamento automático", "Central de avisos", "Abrir", "Concluir"].forEach(label => expect(activities).toContain(label));
+    expect(activities).toContain("overview?.alerts");
+    expect(dashboard).toContain("data.automationAlerts");
+    expect(dashboard).toContain("Alertas de acompanhamento");
+  });
+
   it("mantém a Central de Prospecção identificada, configurável e sem fontes externas reais", () => {
     const prospecting = source("client/src/pages/Prospecting.tsx");
     ["Central de Prospecção", "Configurar prospecção", "Resultados da prospecção", "Resumo da prospecção", "Histórico de pesquisas", "Dados de demonstração"].forEach(label => expect(prospecting).toContain(label));
