@@ -123,3 +123,7 @@
 - [x] Confirmar visualmente os alertas derivados nas áreas autenticadas de Atividades e Visão Geral após recarregar.
 - [x] Validar de forma automatizada que a mesma entrada comercial gera alertas estáveis nas consultas de Dashboard e Atividades.
 - [x] Confirmar após reinício os alertas nas páginas autenticadas de Visão Geral e Atividades.
+- [x] Investigar e corrigir o envio de data inválida ao agendar o próximo contato em uma oportunidade.
+- [x] Validar no cliente e no servidor a data de próximo contato, evitando persistência de datas inválidas.
+- [x] Cobrir o fluxo de agendamento com teste de regressão e salvar a correção.
+- [x] Aplicar a validação de data também ao reagendamento de contato pela área de Atividades.

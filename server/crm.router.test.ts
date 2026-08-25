@@ -42,6 +42,13 @@ describe("fluxos comerciais do roteador CRM", () => {
     expect(db.createActivity).toHaveBeenCalledWith(7, expect.objectContaining({ opportunityId: 20, companyId: 10, type: "ligacao", channel: "telefone", interactionType: "proposta", responsibleName: "CRM Test" }));
   });
 
+  it("rejeita uma data de próximo contato fora da faixa comercial antes de persistir", async () => {
+    const caller = crmRouter.createCaller(createContext());
+    const callsBefore = db.updateLead.mock.calls.length;
+    await expect(caller.leads.update({ id: 20, nextFollowUpAt: new Date("0001-01-01T12:00:00") })).rejects.toThrow("Informe uma data de próximo contato válida.");
+    expect(db.updateLead.mock.calls).toHaveLength(callsBefore);
+  });
+
   it("encaminha pesquisa demonstrativa e importação selecionada para a camada persistente", async () => {
     const caller = crmRouter.createCaller(createContext());
     await expect(caller.prospecting.search({ segment: "Barbearia", city: "São José do Rio Preto", state: "SP", sourceKeys: ["google_maps", "instagram"], prioritizeWithoutWebsite: true, requestedResults: 50 })).resolves.toEqual({ id: 81, results: [] });

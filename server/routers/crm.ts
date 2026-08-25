@@ -11,11 +11,13 @@ const stageSchema = z.enum(PIPELINE_STAGES);
 const interestSchema = z.enum(INTEREST_LEVELS);
 const qualificationSchema = z.enum(QUALIFICATION_LEVELS);
 const leadSortSchema = z.enum(LEAD_SORT_OPTIONS);
+const firstCommercialDate = new Date("2000-01-01T00:00:00.000Z");
 const pipelineFiltersSchema = z.object({
   query: z.string().max(255).optional(), stage: stageSchema.optional(), sourceId: z.number().int().positive().optional(), city: z.string().max(120).optional(), segment: z.string().max(160).optional(),
   qualification: qualificationSchema.optional(), minPotential: z.number().min(0).optional(), maxPotential: z.number().min(0).optional(),
 }).refine(input => input.minPotential === undefined || input.maxPotential === undefined || input.minPotential <= input.maxPotential, { message: "A faixa de valor é inválida.", path: ["maxPotential"] });
 const nullableDate = z.coerce.date().nullable().optional();
+const nullableFollowUpDate = z.coerce.date().refine(date => date >= firstCommercialDate, { message: "Informe uma data de próximo contato válida." }).nullable().optional();
 
 function userSessionToken(header: string | undefined) {
   return parseCookie(header ?? "")[COOKIE_NAME] ?? "";
@@ -36,14 +38,14 @@ export const crmRouter = router({
     create: protectedProcedure.input(z.object({
       companyName: z.string().min(2).max(255), segment: z.string().max(160).optional(), city: z.string().max(120).optional(), state: z.string().length(2).optional(),
       phone: z.string().max(32).optional(), whatsapp: z.string().max(32).optional(), instagram: z.string().max(255).optional(), website: z.string().max(500).optional(), googleMapsUrl: z.string().max(500).optional(), linkedinUrl: z.string().max(500).optional(), sourceId: z.number().int().positive(), potentialValue: z.number().min(0).optional(),
-      stage: stageSchema.optional(), nextFollowUpAt: nullableDate, interestLevel: interestSchema.nullable().optional(), notes: z.string().max(5000).optional(),
+      stage: stageSchema.optional(), nextFollowUpAt: nullableFollowUpDate, interestLevel: interestSchema.nullable().optional(), notes: z.string().max(5000).optional(),
     })).mutation(({ ctx, input }) => db.createLead(ctx.user.id, input, ctx.user.name)),
     update: protectedProcedure.input(z.object({
       id: z.number().int().positive(), stage: stageSchema.optional(), potentialValue: z.number().min(0).optional(), proposalValue: z.number().min(0).nullable().optional(),
       closedValue: z.number().min(0).nullable().optional(), paymentMethod: z.string().max(120).nullable().optional(), financialStatus: z.string().max(120).nullable().optional(),
       interestLevel: interestSchema.nullable().optional(), needsWebsite: z.boolean().nullable().optional(), needsScheduling: z.boolean().nullable().optional(), needsPaidMedia: z.boolean().nullable().optional(),
       budget: z.number().min(0).nullable().optional(), qualificationNotes: z.string().max(5000).nullable().optional(), lossReason: z.string().max(5000).nullable().optional(),
-      nextFollowUpAt: nullableDate, nextFollowUpNote: z.string().max(2000).nullable().optional(), lastContactAt: nullableDate,
+      nextFollowUpAt: nullableFollowUpDate, nextFollowUpNote: z.string().max(2000).nullable().optional(), lastContactAt: nullableDate,
     })).mutation(async ({ ctx, input }) => {
       const { id, ...update } = input;
       await db.updateLead(ctx.user.id, id, update, ctx.user.name);
@@ -106,7 +108,7 @@ export const crmRouter = router({
       await db.createActivity(ctx.user.id, { ...input, responsibleName: ctx.user.name });
       return { success: true };
     }),
-    completeFollowUp: protectedProcedure.input(z.object({ opportunityId: z.number().int().positive(), outcome: z.string().max(255).optional(), nextFollowUpAt: z.coerce.date().nullable().optional(), nextFollowUpNote: z.string().max(2000).nullable().optional() })).mutation(async ({ ctx, input }) => {
+    completeFollowUp: protectedProcedure.input(z.object({ opportunityId: z.number().int().positive(), outcome: z.string().max(255).optional(), nextFollowUpAt: nullableFollowUpDate, nextFollowUpNote: z.string().max(2000).nullable().optional() })).mutation(async ({ ctx, input }) => {
       const { opportunityId, ...completion } = input;
       await db.completeFollowUp(ctx.user.id, opportunityId, completion, ctx.user.name);
       return { success: true };
