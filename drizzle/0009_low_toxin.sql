@@ -1,0 +1,1 @@
+ALTER TABLE `activities` MODIFY COLUMN `interactionType` enum('oportunidade_criada','empresa_importada','contato_agendado','contato_concluido','primeiro_contato','mensagem','resposta','ligacao','reuniao','proposta_enviada','follow_up','observacao','qualificacao','mudanca_etapa','negociacao','proposta','outro') NOT NULL DEFAULT 'outro';

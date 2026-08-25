@@ -37,7 +37,7 @@ export const crmRouter = router({
       companyName: z.string().min(2).max(255), segment: z.string().max(160).optional(), city: z.string().max(120).optional(), state: z.string().length(2).optional(),
       phone: z.string().max(32).optional(), whatsapp: z.string().max(32).optional(), instagram: z.string().max(255).optional(), website: z.string().max(500).optional(), googleMapsUrl: z.string().max(500).optional(), linkedinUrl: z.string().max(500).optional(), sourceId: z.number().int().positive(), potentialValue: z.number().min(0).optional(),
       stage: stageSchema.optional(), nextFollowUpAt: nullableDate, interestLevel: interestSchema.nullable().optional(), notes: z.string().max(5000).optional(),
-    })).mutation(({ ctx, input }) => db.createLead(ctx.user.id, input)),
+    })).mutation(({ ctx, input }) => db.createLead(ctx.user.id, input, ctx.user.name)),
     update: protectedProcedure.input(z.object({
       id: z.number().int().positive(), stage: stageSchema.optional(), potentialValue: z.number().min(0).optional(), proposalValue: z.number().min(0).nullable().optional(),
       closedValue: z.number().min(0).nullable().optional(), paymentMethod: z.string().max(120).nullable().optional(), financialStatus: z.string().max(120).nullable().optional(),
@@ -89,17 +89,26 @@ export const crmRouter = router({
     })).mutation(({ ctx, input }) => db.runProspectingSearch(ctx.user.id, input)),
     get: protectedProcedure.input(z.object({ id: z.number().int().positive() })).query(({ ctx, input }) => db.getProspectingSearch(ctx.user.id, input.id)),
     history: protectedProcedure.query(({ ctx }) => db.listProspectingHistory(ctx.user.id)),
-    import: protectedProcedure.input(z.object({ resultIds: z.array(z.number().int().positive()).min(1) })).mutation(({ ctx, input }) => db.importProspectingResults(ctx.user.id, input.resultIds)),
+    import: protectedProcedure.input(z.object({ resultIds: z.array(z.number().int().positive()).min(1) })).mutation(({ ctx, input }) => db.importProspectingResults(ctx.user.id, input.resultIds, ctx.user.name)),
   }),
   activities: router({
     list: protectedProcedure.input(z.object({
       query: z.string().max(255).optional(), companyId: z.number().int().positive().optional(), interactionType: z.enum(INTERACTION_TYPES).optional(), channel: z.enum(ACTIVITY_CHANNELS).optional(),
       fromDate: z.coerce.date().optional(), toDate: z.coerce.date().optional(), responsibleName: z.string().max(255).optional(),
     }).optional()).query(({ ctx, input }) => db.listActivities(ctx.user.id, input)),
+    overview: protectedProcedure.input(z.object({
+      query: z.string().max(255).optional(), companyId: z.number().int().positive().optional(), interactionType: z.enum(INTERACTION_TYPES).optional(), channel: z.enum(ACTIVITY_CHANNELS).optional(),
+      fromDate: z.coerce.date().optional(), toDate: z.coerce.date().optional(), responsibleName: z.string().max(255).optional(),
+    }).optional()).query(({ ctx, input }) => db.getActivityOverview(ctx.user.id, input)),
     create: protectedProcedure.input(z.object({
       opportunityId: z.number().int().positive(), companyId: z.number().int().positive(), type: z.enum(ACTIVITY_TYPES).optional(), channel: z.enum(ACTIVITY_CHANNELS), interactionType: z.enum(INTERACTION_TYPES), note: z.string().min(1).max(5000), outcome: z.string().max(255).optional(), occurredAt: z.coerce.date().optional(), origin: z.enum(ACTIVITY_ORIGINS).optional(),
     })).mutation(async ({ ctx, input }) => {
       await db.createActivity(ctx.user.id, { ...input, responsibleName: ctx.user.name });
+      return { success: true };
+    }),
+    completeFollowUp: protectedProcedure.input(z.object({ opportunityId: z.number().int().positive(), outcome: z.string().max(255).optional(), nextFollowUpAt: z.coerce.date().nullable().optional(), nextFollowUpNote: z.string().max(2000).nullable().optional() })).mutation(async ({ ctx, input }) => {
+      const { opportunityId, ...completion } = input;
+      await db.completeFollowUp(ctx.user.id, opportunityId, completion, ctx.user.name);
       return { success: true };
     }),
   }),

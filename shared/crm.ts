@@ -62,10 +62,10 @@ export const ACTIVITY_CHANNEL_LABELS: Record<ActivityChannel, string> = {
   whatsapp: "WhatsApp", instagram: "Instagram", telefone: "Telefone", email: "E-mail", site: "Site", google_maps: "Google Maps", manual: "Manual", automacao: "Automação", google: "Google", outro: "Outro",
 };
 
-export const INTERACTION_TYPES = ["primeiro_contato", "mensagem", "resposta", "ligacao", "reuniao", "proposta_enviada", "follow_up", "observacao", "qualificacao", "mudanca_etapa", "negociacao", "proposta", "outro"] as const;
+export const INTERACTION_TYPES = ["oportunidade_criada", "empresa_importada", "contato_agendado", "contato_concluido", "primeiro_contato", "mensagem", "resposta", "ligacao", "reuniao", "proposta_enviada", "follow_up", "observacao", "qualificacao", "mudanca_etapa", "negociacao", "proposta", "outro"] as const;
 export type InteractionType = (typeof INTERACTION_TYPES)[number];
 export const INTERACTION_TYPE_LABELS: Record<InteractionType, string> = {
-  primeiro_contato: "Primeiro contato", mensagem: "Mensagem", resposta: "Resposta recebida", ligacao: "Ligação", reuniao: "Reunião", proposta_enviada: "Proposta enviada", follow_up: "Follow-up", observacao: "Observação", qualificacao: "Qualificação", mudanca_etapa: "Mudança de etapa", negociacao: "Negociação", proposta: "Proposta", outro: "Outro",
+  oportunidade_criada: "Nova oportunidade", empresa_importada: "Empresa importada", contato_agendado: "Próximo contato agendado", contato_concluido: "Próximo contato concluído", primeiro_contato: "Primeiro contato", mensagem: "Mensagem", resposta: "Resposta recebida", ligacao: "Ligação", reuniao: "Reunião", proposta_enviada: "Proposta enviada", follow_up: "Follow-up", observacao: "Observação", qualificacao: "Qualificação", mudanca_etapa: "Mudança de etapa", negociacao: "Negociação", proposta: "Proposta", outro: "Outro",
 };
 
 export const ACTIVITY_ORIGINS = ["manual", "automacao"] as const;

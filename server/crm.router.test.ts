@@ -9,6 +9,8 @@ const db = vi.hoisted(() => ({
   moveOpportunity: vi.fn(async () => undefined),
   createActivity: vi.fn(async () => undefined),
   listActivities: vi.fn(async () => []),
+  getActivityOverview: vi.fn(async () => ({ items: [], agenda: [], summary: { interactions: 0, activeOpportunities: 0, overdue: 0, today: 0 } })),
+  completeFollowUp: vi.fn(async () => undefined),
   runProspectingSearch: vi.fn(async () => ({ id: 81, results: [] })),
   importProspectingResults: vi.fn(async () => ({ imported: 2, skipped: 1 })),
 }));
@@ -34,7 +36,7 @@ describe("fluxos comerciais do roteador CRM", () => {
     await expect(caller.pipeline.move({ id: 20, stage: "proposta_enviada" })).resolves.toEqual({ success: true });
     await expect(caller.activities.create({ opportunityId: 20, companyId: 10, type: "ligacao", channel: "telefone", interactionType: "proposta", note: "Proposta explicada ao decisor", outcome: "Retorno amanhã" })).resolves.toEqual({ success: true });
 
-    expect(db.createLead).toHaveBeenCalledWith(7, expect.objectContaining({ companyName: "Empresa de Teste", sourceId: 4, potentialValue: 4500, whatsapp: "11999999999", instagram: "@empresa_teste", website: "empresa.teste" }));
+    expect(db.createLead).toHaveBeenCalledWith(7, expect.objectContaining({ companyName: "Empresa de Teste", sourceId: 4, potentialValue: 4500, whatsapp: "11999999999", instagram: "@empresa_teste", website: "empresa.teste" }), "CRM Test");
     expect(db.updateLead).toHaveBeenCalledWith(7, 20, expect.objectContaining({ stage: "qualificado", proposalValue: 4000, nextFollowUpNote: "Retomar proposta com o decisor" }), "CRM Test");
     expect(db.moveOpportunity).toHaveBeenCalledWith(7, 20, "proposta_enviada", "CRM Test");
     expect(db.createActivity).toHaveBeenCalledWith(7, expect.objectContaining({ opportunityId: 20, companyId: 10, type: "ligacao", channel: "telefone", interactionType: "proposta", responsibleName: "CRM Test" }));
@@ -45,7 +47,7 @@ describe("fluxos comerciais do roteador CRM", () => {
     await expect(caller.prospecting.search({ segment: "Barbearia", city: "São José do Rio Preto", state: "SP", sourceKeys: ["google_maps", "instagram"], prioritizeWithoutWebsite: true, requestedResults: 50 })).resolves.toEqual({ id: 81, results: [] });
     await expect(caller.prospecting.import({ resultIds: [901, 902, 903] })).resolves.toEqual({ imported: 2, skipped: 1 });
     expect(db.runProspectingSearch).toHaveBeenCalledWith(7, expect.objectContaining({ segment: "Barbearia", city: "São José do Rio Preto", sourceKeys: ["google_maps", "instagram"], requestedResults: 50 }));
-    expect(db.importProspectingResults).toHaveBeenCalledWith(7, [901, 902, 903]);
+    expect(db.importProspectingResults).toHaveBeenCalledWith(7, [901, 902, 903], "CRM Test");
   });
 
   it("encaminha filtros e ordenação de qualificação para a consulta protegida de oportunidades", async () => {
@@ -64,5 +66,13 @@ describe("fluxos comerciais do roteador CRM", () => {
     const caller = crmRouter.createCaller(createContext());
     await expect(caller.activities.list({ query: "Studio", companyId: 10, interactionType: "primeiro_contato", channel: "instagram", responsibleName: "CRM", fromDate: new Date("2026-08-01"), toDate: new Date("2026-08-31") })).resolves.toEqual([]);
     expect(db.listActivities).toHaveBeenCalledWith(7, expect.objectContaining({ query: "Studio", companyId: 10, interactionType: "primeiro_contato", channel: "instagram", responsibleName: "CRM" }));
+  });
+
+  it("encaminha o resumo filtrado e a conclusão de contato para a camada comercial", async () => {
+    const caller = crmRouter.createCaller(createContext());
+    await expect(caller.activities.overview({ companyId: 10, fromDate: new Date("2026-08-01") })).resolves.toMatchObject({ summary: { interactions: 0 } });
+    await expect(caller.activities.completeFollowUp({ opportunityId: 20, outcome: "Conversa concluída", nextFollowUpAt: new Date("2026-08-30"), nextFollowUpNote: "Retomar proposta" })).resolves.toEqual({ success: true });
+    expect(db.getActivityOverview).toHaveBeenCalledWith(7, expect.objectContaining({ companyId: 10 }));
+    expect(db.completeFollowUp).toHaveBeenCalledWith(7, 20, expect.objectContaining({ outcome: "Conversa concluída", nextFollowUpNote: "Retomar proposta" }), "CRM Test");
   });
 });

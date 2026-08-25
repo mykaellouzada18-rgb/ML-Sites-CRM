@@ -105,3 +105,8 @@
 - [x] Aprimorar o formulário e a timeline cronológica de interações na ficha da oportunidade.
 - [x] Construir visão geral de Atividades com busca e filtros por empresa, tipo, canal, data e responsável.
 - [x] Validar históricos, filtros, próximos contatos, responsividade e salvar a atualização.
+- [x] Mapear gatilhos de ações comerciais e fluxos existentes de histórico, agenda e indicadores.
+- [x] Validar que ações repetidas com os mesmos dados não duplicam atividades de agendamento ou qualificação.
+- [x] Criar consulta de agenda segmentada por atraso, hoje, amanhã e próximos dias com dados reais e ações protegidas.
+- [x] Conectar cards, filtros, timeline com ícones e abertura de oportunidade na área Atividades.
+- [x] Validar o fluxo comercial completo, incluindo importação da Central de Prospecção, com dados controlados e limpeza posterior.
