@@ -3,6 +3,7 @@ import { PIPELINE_STAGES, STAGE_META, openPipelineStages } from "../shared/crm";
 import { calculateOpportunityQualification, decideProspectingImport, findImportedCompanyDuplicate, mapProspectingResultForCompany, removalGuard, stageChangeActivityNote, stageNotificationTitle } from "../shared/crm-rules";
 import { buildAutomationAlerts, buildFollowUpNotifications, calculateCommercialMetrics, calculatePipelineSummary } from "../shared/crm-metrics";
 import { automatedFollowUpForStage, automatedStageForInteraction, buildCommercialMessageSuggestion } from "../shared/commercial-automation";
+import { futureBotOutcome, initialWhatsAppBotState, WHATSAPP_BOT_POLICY } from "../shared/whatsapp-bot";
 
 describe("domínio do pipeline comercial", () => {
   it("mantém todas as etapas com metadados de interface", () => {
@@ -101,6 +102,16 @@ describe("domínio do pipeline comercial", () => {
     expect(automatedStageForInteraction("interessado", "reuniao")).toBe("qualificado");
     expect(automatedStageForInteraction("qualificado", "proposta")).toBe("proposta_enviada");
     expect(automatedStageForInteraction("novo", "observacao")).toBeNull();
+  });
+
+  it("limita o futuro bot de WhatsApp à primeira mensagem e encaminha apenas os estados comerciais permitidos", () => {
+    expect(initialWhatsAppBotState("(14) 99999-0000")).toBe("ready_initial");
+    expect(initialWhatsAppBotState(null)).toBe("blocked_no_number");
+    expect(futureBotOutcome("interest")).toEqual({ state: "human_handoff", stage: "interessado", transfersToHuman: true, closesConversation: true });
+    expect(futureBotOutcome("decline")).toEqual({ state: "declined", stage: "perdido", transfersToHuman: false, closesConversation: true });
+    expect(futureBotOutcome("no_response")).toEqual({ state: "awaiting_response", stage: "aguardando_resposta", transfersToHuman: false, closesConversation: false });
+    expect(WHATSAPP_BOT_POLICY).toContain("somente a primeira mensagem");
+    expect(WHATSAPP_BOT_POLICY).toContain("não negociará");
   });
 
   it("deduplica importações Google por Place ID, telefone normalizado ou nome normalizado", () => {

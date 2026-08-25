@@ -140,3 +140,12 @@
 - [x] Criar uma ação idempotente para marcar uma tarefa de contato agendada como realizada antes do prazo.
 - [x] Registrar a conclusão no histórico, atualizar a tarefa e acionar o próximo acompanhamento e a etapa automática aplicável.
 - [x] Expor a ação de conclusão na ficha da oportunidade e validar o fluxo completo com testes persistentes.
+- [x] Analisar a arquitetura de tarefas, contatos, rascunhos e histórico para a integração manual de WhatsApp — substituída pelo escopo posterior sem envio real.
+- [x] Definir e configurar um canal seguro de envio de WhatsApp com confirmação explícita e sem disparos automáticos — adiado até o fornecimento de credenciais da Meta.
+- [x] Adicionar revisão, confirmação e envio manual de mensagem pelo WhatsApp na tarefa comercial — adiado por solicitação do usuário.
+- [x] Registrar envio confirmado, canal, data/hora, conclusão idempotente da tarefa e próximo acompanhamento — adiado por solicitação do usuário.
+- [x] Cobrir empresa com e sem WhatsApp, edição, confirmação, histórico, continuidade e prevenção de envio duplicado — adiado com o envio real.
+- [x] Mapear os estados atuais do Pipeline e as tarefas para o futuro bot de primeira mensagem no WhatsApp Business Platform.
+- [x] Modelar o estado de espera de resposta, a transferência para atendimento humano, a recusa e a limitação de uma única mensagem inicial.
+- [x] Preparar contratos e interface de acompanhamento do bot sem credenciais, chamadas à Meta ou disparos reais.
+- [x] Cobrir por testes o fluxo futuro de interesse, recusa, ausência de resposta e bloqueio de continuidade automática da conversa.

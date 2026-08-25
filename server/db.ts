@@ -13,12 +13,14 @@ import {
   prospectingSearches,
   prospectingSources,
   users,
+  whatsappBotConversations,
 } from "../drizzle/schema";
 import { PIPELINE_STAGES, SOURCE_LABELS, STAGE_META, type LeadSortOption, type PipelineStage, type QualificationLevel } from "../shared/crm";
 import { automatedFollowUpForStage, automatedStageForInteraction, buildCommercialMessageSuggestion, type AutomationTaskStatus } from "../shared/commercial-automation";
 import { createDemoProspectingResults, PROSPECTING_CHANNEL_LABELS, type ProspectingChannel } from "../shared/prospecting";
 import { calculateOpportunityQualification, decideProspectingImport, removalGuard, stageChangeActivityNote, stageNotificationTitle } from "../shared/crm-rules";
 import { buildAutomationAlerts, buildFollowUpNotifications, calculateCommercialMetrics, calculatePipelineSummary } from "../shared/crm-metrics";
+import { initialWhatsAppBotState, WHATSAPP_BOT_POLICY } from "../shared/whatsapp-bot";
 import { searchGooglePlaces } from "./integrations/googlePlaces";
 import { ENV } from "./_core/env";
 
@@ -153,7 +155,8 @@ export async function importProspectingResults(ownerId: number, resultIds: numbe
     const opportunityId = Number(opportunityInsert[0].insertId);
     await db.insert(notifications).values({ ownerId, opportunityId, kind: "opportunity_created", title: "Nova oportunidade importada", body: `${result.name}: importada pela Central de Prospecção.` });
     await createInternalActivity(ownerId, { companyId, opportunityId, interactionType: "empresa_importada", note: "Empresa importada pela Central de Prospecção.", stage, responsibleName, origin: "automacao" });
-    await scheduleAutomatedTask(ownerId, opportunityId, stage);
+    const task = await scheduleAutomatedTask(ownerId, opportunityId, stage);
+    if (task) await prepareFutureWhatsAppBot(ownerId, opportunityId, task.id);
     await db.update(prospectingResults).set({ importedCompanyId: companyId, importedAt: new Date() }).where(eq(prospectingResults.id, result.id));
     imported += 1;
     importedBySearch.set(row.searchId, (importedBySearch.get(row.searchId) ?? 0) + 1);
@@ -266,11 +269,12 @@ export async function getLeadDetail(ownerId: number, opportunityId: number) {
   const contactRows = await db.select().from(contacts).where(eq(contacts.companyId, lead.companyId)).orderBy(desc(contacts.isPrimary));
   const activityRows = await db.select().from(activities).where(and(eq(activities.ownerId, ownerId), eq(activities.opportunityId, opportunityId))).orderBy(desc(activities.occurredAt));
   const taskRows = await listAutomationTasks(ownerId, opportunityId);
+  const whatsappBotConversation = (await db.select().from(whatsappBotConversations).where(and(eq(whatsappBotConversations.ownerId, ownerId), eq(whatsappBotConversations.opportunityId, opportunityId))).limit(1))[0] ?? null;
   const qualification = calculateOpportunityQualification({
     name: lead.companyName, segment: lead.segment, city: lead.city, state: lead.state, phone: lead.phone, whatsapp: lead.whatsapp, instagram: lead.instagram,
     website: lead.website, googleMapsUrl: lead.googleMapsUrl, linkedinUrl: lead.linkedinUrl, sourceName: lead.sourceName, needsScheduling: lead.needsScheduling,
   });
-  return { ...lead, qualification, contacts: contactRows, activities: activityRows, automationTasks: taskRows };
+  return { ...lead, qualification, contacts: contactRows, activities: activityRows, automationTasks: taskRows, whatsappBotConversation };
 }
 
 export async function createLead(ownerId: number, input: {
@@ -293,7 +297,8 @@ export async function createLead(ownerId: number, input: {
   const opportunityId = Number(opportunityResult[0].insertId);
   await db.insert(notifications).values({ ownerId, opportunityId, kind: "opportunity_created", title: "Nova oportunidade", body: `${input.companyName}: oportunidade adicionada ao pipeline.` });
   await createInternalActivity(ownerId, { companyId, opportunityId, interactionType: "oportunidade_criada", note: "Nova oportunidade criada no CRM.", stage, responsibleName, origin: "automacao" });
-  await scheduleAutomatedTask(ownerId, opportunityId, stage);
+  const task = await scheduleAutomatedTask(ownerId, opportunityId, stage);
+  if (task) await prepareFutureWhatsAppBot(ownerId, opportunityId, task.id);
   return { companyId, opportunityId };
 }
 
@@ -519,6 +524,21 @@ async function scheduleAutomatedTask(ownerId: number, opportunityId: number, sta
   if (previousOpenTasks.length) await createInternalActivity(ownerId, { companyId: context.companyId, opportunityId, interactionType: "observacao", note: `Automação dispensou ${previousOpenTasks.length} tarefa${previousOpenTasks.length === 1 ? " aberta" : "s abertas"} ao atualizar a etapa comercial.`, stage, origin: "automacao" });
   await createInternalActivity(ownerId, { companyId: context.companyId, opportunityId, interactionType: "contato_agendado", note: `Automação criou a tarefa “${plan.title}” e definiu o próximo contato para ${plan.dueAt.toLocaleString("pt-BR")}.`, stage, origin: "automacao" });
   return { id: Number(taskResult[0].insertId), dueAt: plan.dueAt };
+}
+
+async function prepareFutureWhatsAppBot(ownerId: number, opportunityId: number, automationTaskId: number) {
+  const db = await getDb();
+  const context = await getAutomationTaskContext(ownerId, opportunityId);
+  if (!db || !context || context.stage !== "novo") return;
+  const task = (await db.select({ messageDraft: automationTasks.messageDraft }).from(automationTasks).where(and(eq(automationTasks.ownerId, ownerId), eq(automationTasks.id, automationTaskId))).limit(1))[0];
+  if (!task) return;
+  const recipientPhone = context.whatsapp || context.phone || null;
+  const state = initialWhatsAppBotState(recipientPhone);
+  const inserted = await db.insert(whatsappBotConversations).values({ ownerId, companyId: context.companyId, opportunityId, automationTaskId, state, integrationStatus: "not_configured", messageLimit: 1, recipientPhone, initialMessageDraft: task.messageDraft }).onDuplicateKeyUpdate({ set: { updatedAt: new Date() } });
+  if (Number(inserted[0].affectedRows ?? 0) === 1) {
+    const note = state === "ready_initial" ? `Fluxo futuro de WhatsApp Business preparado. ${WHATSAPP_BOT_POLICY}` : "Fluxo futuro de WhatsApp Business bloqueado: a empresa não possui WhatsApp ou telefone cadastrado.";
+    await createInternalActivity(ownerId, { companyId: context.companyId, opportunityId, interactionType: "observacao", note, stage: context.stage, origin: "automacao" });
+  }
 }
 
 function sameDate(left: Date | null | undefined, right: Date | null | undefined) { return Number(left ?? 0) === Number(right ?? 0); }

@@ -2,6 +2,7 @@ import { relations } from "drizzle-orm";
 import { boolean, decimal, index, int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 import { ACTIVITY_CHANNELS, ACTIVITY_TYPES, INTERACTION_TYPES, INTEREST_LEVELS, PIPELINE_STAGES } from "../shared/crm";
 import { AUTOMATION_TASK_KINDS, AUTOMATION_TASK_STATUSES } from "../shared/commercial-automation";
+import { WHATSAPP_BOT_STATES } from "../shared/whatsapp-bot";
 
 export const users = mysqlTable("users", {
   id: int("id").autoincrement().primaryKey(),
@@ -176,6 +177,25 @@ export const automationTasks = mysqlTable("automationTasks", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, table => [index("automation_tasks_owner_idx").on(table.ownerId), index("automation_tasks_opportunity_idx").on(table.opportunityId), index("automation_tasks_status_due_idx").on(table.status, table.dueAt)]);
 
+export const whatsappBotConversations = mysqlTable("whatsappBotConversations", {
+  id: int("id").autoincrement().primaryKey(),
+  ownerId: int("ownerId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  companyId: int("companyId").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  opportunityId: int("opportunityId").notNull().references(() => opportunities.id, { onDelete: "cascade" }),
+  automationTaskId: int("automationTaskId").references(() => automationTasks.id, { onDelete: "set null" }),
+  state: mysqlEnum("state", WHATSAPP_BOT_STATES).notNull(),
+  integrationStatus: mysqlEnum("integrationStatus", ["not_configured", "ready"]).notNull().default("not_configured"),
+  messageLimit: int("messageLimit").notNull().default(1),
+  recipientPhone: varchar("recipientPhone", { length: 32 }),
+  initialMessageDraft: text("initialMessageDraft").notNull(),
+  sentAt: timestamp("sentAt"),
+  lastInboundAt: timestamp("lastInboundAt"),
+  handoffAt: timestamp("handoffAt"),
+  closedAt: timestamp("closedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => [uniqueIndex("whatsapp_bot_owner_opportunity_idx").on(table.ownerId, table.opportunityId), index("whatsapp_bot_state_idx").on(table.state), index("whatsapp_bot_task_idx").on(table.automationTaskId)]);
+
 export const crmPreferences = mysqlTable("crmPreferences", {
   id: int("id").autoincrement().primaryKey(),
   ownerId: int("ownerId").notNull().unique().references(() => users.id, { onDelete: "cascade" }),
@@ -193,6 +213,7 @@ export const usersRelations = relations(users, ({ many }) => ({
   activities: many(activities),
   notifications: many(notifications),
   automationTasks: many(automationTasks),
+  whatsappBotConversations: many(whatsappBotConversations),
 }));
 
 export const companiesRelations = relations(companies, ({ one, many }) => ({
@@ -202,6 +223,7 @@ export const companiesRelations = relations(companies, ({ one, many }) => ({
   opportunities: many(opportunities),
   activities: many(activities),
   automationTasks: many(automationTasks),
+  whatsappBotConversations: many(whatsappBotConversations),
 }));
 
 export const prospectingSourcesRelations = relations(prospectingSources, ({ one, many }) => ({
@@ -215,6 +237,7 @@ export const opportunitiesRelations = relations(opportunities, ({ one, many }) =
   activities: many(activities),
   notifications: many(notifications),
   automationTasks: many(automationTasks),
+  whatsappBotConversations: many(whatsappBotConversations),
 }));
 
 export type User = typeof users.$inferSelect;

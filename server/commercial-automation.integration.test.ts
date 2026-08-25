@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { activities, automationTasks, companies, notifications, opportunities, prospectingResults, prospectingSearches, prospectingSources } from "../drizzle/schema";
+import { activities, automationTasks, companies, notifications, opportunities, prospectingResults, prospectingSearches, prospectingSources, whatsappBotConversations } from "../drizzle/schema";
 import { createLead, ensureDefaultSources, executeAutomationTask, getCommercialAlerts, getDb, getLeadDetail, importProspectingResults, scanAutomationAttention } from "./db";
 
 const ownerId = 1;
@@ -11,6 +11,7 @@ async function removeOpportunity(ownerId: number, opportunityId: number | null, 
   if (opportunityId) {
     await db.delete(activities).where(and(eq(activities.ownerId, ownerId), eq(activities.opportunityId, opportunityId)));
     await db.delete(notifications).where(and(eq(notifications.ownerId, ownerId), eq(notifications.opportunityId, opportunityId)));
+    await db.delete(whatsappBotConversations).where(and(eq(whatsappBotConversations.ownerId, ownerId), eq(whatsappBotConversations.opportunityId, opportunityId)));
     await db.delete(automationTasks).where(and(eq(automationTasks.ownerId, ownerId), eq(automationTasks.opportunityId, opportunityId)));
     await db.delete(opportunities).where(and(eq(opportunities.ownerId, ownerId), eq(opportunities.id, opportunityId)));
   }
@@ -36,6 +37,8 @@ describe("integração de automação comercial", () => {
       expect(manualDetail?.nextFollowUpAt).toBeInstanceOf(Date);
       expect(manualDetail?.automationTasks).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "initial_contact", status: "open", messageDraft: expect.stringContaining(`${marker} manual`) })]));
       expect(manualDetail?.activities).toEqual(expect.arrayContaining([expect.objectContaining({ interactionType: "contato_agendado", origin: "automacao" })]));
+      expect(manualDetail?.whatsappBotConversation).toMatchObject({ state: "ready_initial", integrationStatus: "not_configured", messageLimit: 1, recipientPhone: "14999990000", initialMessageDraft: expect.stringContaining(`${marker} manual`) });
+      expect(manualDetail?.whatsappBotConversation?.sentAt).toBeNull();
 
       const staleAt = new Date(Date.now() - 8 * 86_400_000);
       await db.update(opportunities).set({ createdAt: staleAt, updatedAt: staleAt, lastContactAt: staleAt }).where(eq(opportunities.id, manual.opportunityId));
@@ -67,6 +70,7 @@ describe("integração de automação comercial", () => {
       expect(importedDetail?.nextFollowUpAt).toBeInstanceOf(Date);
       expect(importedDetail?.automationTasks).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "initial_contact", status: "open", messageDraft: expect.stringContaining(`${marker} importada`) })]));
       expect(importedDetail?.activities).toEqual(expect.arrayContaining([expect.objectContaining({ interactionType: "empresa_importada", origin: "automacao" }), expect.objectContaining({ interactionType: "contato_agendado", origin: "automacao" })]));
+      expect(importedDetail?.whatsappBotConversation).toMatchObject({ state: "ready_initial", integrationStatus: "not_configured", messageLimit: 1, recipientPhone: "14999990001", initialMessageDraft: expect.stringContaining(`${marker} importada`) });
     } finally {
       await removeOpportunity(ownerId, manual?.opportunityId ?? null, manual?.companyId ?? null);
       await removeOpportunity(ownerId, importedOpportunityId, importedCompanyId);

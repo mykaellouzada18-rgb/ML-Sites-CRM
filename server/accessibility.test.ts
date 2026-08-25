@@ -93,6 +93,14 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(dashboard).toContain("Alertas de acompanhamento");
   });
 
+  it("deixa o fluxo futuro de WhatsApp visível sem expor uma ação de envio nesta etapa", () => {
+    expect(detailSheet).toContain("WhatsApp Business Platform");
+    expect(detailSheet).toContain("Fluxo futuro do bot");
+    expect(detailSheet).toContain("não há credenciais da Meta, chamada externa ou disparo de WhatsApp");
+    expect(detailSheet).toContain("Aguardar resposta; não negociar nem continuar a conversa.");
+    expect(detailSheet).not.toContain("Enviar pelo WhatsApp");
+  });
+
   it("mantém a Central de Prospecção identificada, configurável e sem fontes externas reais", () => {
     const prospecting = source("client/src/pages/Prospecting.tsx");
     ["Central de Prospecção", "Configurar prospecção", "Resultados da prospecção", "Resumo da prospecção", "Histórico de pesquisas", "Dados de demonstração"].forEach(label => expect(prospecting).toContain(label));
