@@ -80,3 +80,10 @@
 - [x] Extrair e testar a decisão completa de importação Google Places, incluindo metadados e bloqueio de reimportação.
 - [x] Adicionar verificação automatizada de que a chave Google não é exposta ao frontend nem serializada em respostas comerciais.
 - [x] Salvar e entregar a integração Google Maps segura.
+- [x] Mapear os dados atuais de empresas e oportunidades que alimentam a qualificação comercial.
+- [x] Criar regras puras de pontuação, classificação, fatores e campos pendentes de qualificação.
+- [x] Calcular pontuação e classificação de oportunidade em cada consulta, com recálculo quando dados relevantes forem alterados.
+- [x] Expor a qualificação nas consultas protegidas de empresas e oportunidades sem alterar a integração Google Places.
+- [x] Exibir pontuação, classificação, fatores, filtros e ordenação nas listagens comerciais.
+- [x] Criar a seção Qualificação da oportunidade na ficha detalhada com critérios, pendências e observações.
+- [x] Cobrir regras e fluxos de qualificação com testes, validar responsividade e salvar a atualização.

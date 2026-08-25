@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PIPELINE_STAGES, STAGE_META, openPipelineStages } from "../shared/crm";
-import { decideProspectingImport, findImportedCompanyDuplicate, mapProspectingResultForCompany, removalGuard, stageNotificationTitle } from "../shared/crm-rules";
+import { calculateOpportunityQualification, decideProspectingImport, findImportedCompanyDuplicate, mapProspectingResultForCompany, removalGuard, stageNotificationTitle } from "../shared/crm-rules";
 import { buildFollowUpNotifications, calculateCommercialMetrics } from "../shared/crm-metrics";
 
 describe("domínio do pipeline comercial", () => {
@@ -73,5 +73,29 @@ describe("domínio do pipeline comercial", () => {
     expect(decideProspectingImport(realResult, [])).toMatchObject({ action: "create", metadata: { googlePlaceId: "ChIJ-real", address: "Rua Exemplo, 123" } });
     expect(decideProspectingImport({ ...realResult, importedCompanyId: 99 }, [])).toEqual({ action: "skip", reason: "already_imported", companyId: 99 });
     expect(decideProspectingImport(realResult, [{ id: 7, name: "Outra", googlePlaceId: "ChIJ-real" }])).toEqual({ action: "skip", reason: "duplicate", companyId: 7 });
+  });
+
+  it("prioriza uma oportunidade comercial com base em sinais observáveis, sem inferir interesse", () => {
+    const qualification = calculateOpportunityQualification({
+      name: "Clínica Agenda", segment: "Clínica odontológica", city: "São Paulo", state: "SP", phone: "(11) 3000-0000", sourceName: "Google Maps",
+      whatsapp: "(11) 99999-0000", instagram: "@clinicaagenda", website: null, needsScheduling: false,
+    });
+    expect(qualification).toMatchObject({ score: 90, classification: "prioridade_maxima" });
+    expect(qualification.factors.map(factor => factor.key)).toEqual(["without_website", "has_whatsapp", "has_instagram", "without_scheduling", "scheduling_segment", "commercial_data_complete"]);
+    expect(qualification.pendingFields).toEqual([]);
+  });
+
+  it("expõe pendências quando faltam dados relevantes e classifica a oportunidade como baixa", () => {
+    const qualification = calculateOpportunityQualification({ name: "Empresa inicial", segment: "Serviços", needsScheduling: null });
+    expect(qualification).toMatchObject({ score: 30, classification: "media" });
+    expect(qualification.pendingFields).toEqual(expect.arrayContaining(["WhatsApp", "Instagram", "Sistema de agendamento", "Telefone", "Cidade", "UF", "Fonte da prospecção"]));
+  });
+
+  it("recalcula a pontuação quando informações relevantes da empresa são alteradas", () => {
+    const withoutWebsite = calculateOpportunityQualification({ name: "Salão Centro", segment: "Salão de beleza", city: "Bauru", state: "SP", phone: "1430000000", sourceName: "Google Maps", website: null });
+    const withWebsite = calculateOpportunityQualification({ name: "Salão Centro", segment: "Salão de beleza", city: "Bauru", state: "SP", phone: "1430000000", sourceName: "Google Maps", website: "https://salao.example" });
+    expect(withoutWebsite.score - withWebsite.score).toBe(30);
+    expect(withoutWebsite.factors.some(factor => factor.key === "without_website")).toBe(true);
+    expect(withWebsite.factors.some(factor => factor.key === "without_website")).toBe(false);
   });
 });

@@ -13,9 +13,9 @@ import {
   prospectingSources,
   users,
 } from "../drizzle/schema";
-import { PIPELINE_STAGES, SOURCE_LABELS, type PipelineStage } from "../shared/crm";
+import { PIPELINE_STAGES, SOURCE_LABELS, type LeadSortOption, type PipelineStage, type QualificationLevel } from "../shared/crm";
 import { createDemoProspectingResults, PROSPECTING_CHANNEL_LABELS, type ProspectingChannel } from "../shared/prospecting";
-import { decideProspectingImport, removalGuard, stageNotificationTitle } from "../shared/crm-rules";
+import { calculateOpportunityQualification, decideProspectingImport, removalGuard, stageNotificationTitle } from "../shared/crm-rules";
 import { buildFollowUpNotifications, calculateCommercialMetrics } from "../shared/crm-metrics";
 import { searchGooglePlaces } from "./integrations/googlePlaces";
 import { ENV } from "./_core/env";
@@ -194,7 +194,7 @@ export async function getDashboard(ownerId: number) {
   };
 }
 
-export type LeadFilters = { query?: string; stage?: PipelineStage; sourceId?: number; city?: string; interestLevel?: string };
+export type LeadFilters = { query?: string; stage?: PipelineStage; sourceId?: number; city?: string; interestLevel?: string; qualification?: QualificationLevel; sortBy?: LeadSortOption };
 
 export async function listLeads(ownerId: number, filters: LeadFilters = {}) {
   const db = await getDb();
@@ -205,13 +205,28 @@ export async function listLeads(ownerId: number, filters: LeadFilters = {}) {
   if (filters.sourceId) conditions.push(eq(companies.sourceId, filters.sourceId));
   if (filters.city) conditions.push(like(companies.city, `%${filters.city}%`));
   if (filters.interestLevel) conditions.push(eq(opportunities.interestLevel, filters.interestLevel as typeof opportunities.interestLevel.enumValues[number]));
-  return db.select({
+  const rows = await db.select({
     id: opportunities.id, title: opportunities.title, stage: opportunities.stage, potentialValue: opportunities.potentialValue,
-    proposalValue: opportunities.proposalValue, closedValue: opportunities.closedValue, interestLevel: opportunities.interestLevel,
+    proposalValue: opportunities.proposalValue, closedValue: opportunities.closedValue, interestLevel: opportunities.interestLevel, needsScheduling: opportunities.needsScheduling,
     nextFollowUpAt: opportunities.nextFollowUpAt, lastContactAt: opportunities.lastContactAt, updatedAt: opportunities.updatedAt,
     companyId: companies.id, companyName: companies.name, segment: companies.segment, city: companies.city, state: companies.state,
-    sourceId: companies.sourceId, sourceName: prospectingSources.name, phone: companies.phone, whatsapp: companies.whatsapp,
+    sourceId: companies.sourceId, sourceName: prospectingSources.name, phone: companies.phone, whatsapp: companies.whatsapp, instagram: companies.instagram, website: companies.website,
+    googleMapsUrl: companies.googleMapsUrl, linkedinUrl: companies.linkedinUrl,
   }).from(opportunities).innerJoin(companies, eq(opportunities.companyId, companies.id)).leftJoin(prospectingSources, eq(companies.sourceId, prospectingSources.id)).where(and(...conditions)).orderBy(desc(opportunities.updatedAt));
+  const qualifiedRows = rows.map(row => {
+    const qualification = calculateOpportunityQualification({
+      name: row.companyName, segment: row.segment, city: row.city, state: row.state, phone: row.phone, whatsapp: row.whatsapp, instagram: row.instagram,
+      website: row.website, googleMapsUrl: row.googleMapsUrl, linkedinUrl: row.linkedinUrl, sourceName: row.sourceName, needsScheduling: row.needsScheduling,
+    });
+    return { ...row, qualification };
+  });
+  const filteredRows = filters.qualification ? qualifiedRows.filter(row => row.qualification.classification === filters.qualification) : qualifiedRows;
+  const sortBy = filters.sortBy ?? "most_recent";
+  return filteredRows.sort((left, right) => {
+    if (sortBy === "score_desc") return right.qualification.score - left.qualification.score || Number(right.updatedAt) - Number(left.updatedAt);
+    if (sortBy === "score_asc") return left.qualification.score - right.qualification.score || Number(right.updatedAt) - Number(left.updatedAt);
+    return Number(right.updatedAt) - Number(left.updatedAt);
+  });
 }
 
 export async function getLeadDetail(ownerId: number, opportunityId: number) {
@@ -232,7 +247,11 @@ export async function getLeadDetail(ownerId: number, opportunityId: number) {
   if (!lead) return null;
   const contactRows = await db.select().from(contacts).where(eq(contacts.companyId, lead.companyId)).orderBy(desc(contacts.isPrimary));
   const activityRows = await db.select().from(activities).where(and(eq(activities.ownerId, ownerId), eq(activities.opportunityId, opportunityId))).orderBy(desc(activities.occurredAt));
-  return { ...lead, contacts: contactRows, activities: activityRows };
+  const qualification = calculateOpportunityQualification({
+    name: lead.companyName, segment: lead.segment, city: lead.city, state: lead.state, phone: lead.phone, whatsapp: lead.whatsapp, instagram: lead.instagram,
+    website: lead.website, googleMapsUrl: lead.googleMapsUrl, linkedinUrl: lead.linkedinUrl, sourceName: lead.sourceName, needsScheduling: lead.needsScheduling,
+  });
+  return { ...lead, qualification, contacts: contactRows, activities: activityRows };
 }
 
 export async function createLead(ownerId: number, input: {

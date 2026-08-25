@@ -3,6 +3,7 @@ import type { TrpcContext } from "./_core/context";
 
 const db = vi.hoisted(() => ({
   createLead: vi.fn(async () => ({ companyId: 10, opportunityId: 20 })),
+  listLeads: vi.fn(async () => []),
   updateLead: vi.fn(async () => undefined),
   moveOpportunity: vi.fn(async () => undefined),
   createActivity: vi.fn(async () => undefined),
@@ -43,5 +44,11 @@ describe("fluxos comerciais do roteador CRM", () => {
     await expect(caller.prospecting.import({ resultIds: [901, 902, 903] })).resolves.toEqual({ imported: 2, skipped: 1 });
     expect(db.runProspectingSearch).toHaveBeenCalledWith(7, expect.objectContaining({ segment: "Barbearia", city: "São José do Rio Preto", sourceKeys: ["google_maps", "instagram"], requestedResults: 50 }));
     expect(db.importProspectingResults).toHaveBeenCalledWith(7, [901, 902, 903]);
+  });
+
+  it("encaminha filtros e ordenação de qualificação para a consulta protegida de oportunidades", async () => {
+    const caller = crmRouter.createCaller(createContext());
+    await expect(caller.leads.list({ qualification: "alta", sortBy: "score_desc", query: "clínica" })).resolves.toEqual([]);
+    expect(db.listLeads).toHaveBeenCalledWith(7, { qualification: "alta", sortBy: "score_desc", query: "clínica" });
   });
 });

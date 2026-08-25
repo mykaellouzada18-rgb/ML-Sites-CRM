@@ -78,4 +78,22 @@ export const INTEREST_LABELS: Record<InterestLevel, string> = {
   muito_alto: "Muito alto",
 };
 
+export const QUALIFICATION_LEVELS = ["baixa", "media", "alta", "prioridade_maxima"] as const;
+export type QualificationLevel = (typeof QUALIFICATION_LEVELS)[number];
+
+export const QUALIFICATION_LEVEL_META: Record<QualificationLevel, { label: string; tone: string }> = {
+  baixa: { label: "Baixa oportunidade", tone: "stone" },
+  media: { label: "Média oportunidade", tone: "amber" },
+  alta: { label: "Alta oportunidade", tone: "gold" },
+  prioridade_maxima: { label: "Prioridade máxima", tone: "emerald" },
+};
+
+export const LEAD_SORT_OPTIONS = ["score_desc", "score_asc", "most_recent"] as const;
+export type LeadSortOption = (typeof LEAD_SORT_OPTIONS)[number];
+export const LEAD_SORT_LABELS: Record<LeadSortOption, string> = {
+  score_desc: "Maior pontuação",
+  score_asc: "Menor pontuação",
+  most_recent: "Mais recentes",
+};
+
 export const openPipelineStages = PIPELINE_STAGES.filter(stage => stage !== "ganho" && stage !== "perdido");

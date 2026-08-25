@@ -1,7 +1,7 @@
 import { parse as parseCookie } from "cookie";
 import { z } from "zod";
 import { COOKIE_NAME } from "../../shared/const";
-import { ACTIVITY_CHANNELS, ACTIVITY_TYPES, INTERACTION_TYPES, INTEREST_LEVELS, PIPELINE_STAGES } from "../../shared/crm";
+import { ACTIVITY_CHANNELS, ACTIVITY_TYPES, INTERACTION_TYPES, INTEREST_LEVELS, LEAD_SORT_OPTIONS, PIPELINE_STAGES, QUALIFICATION_LEVELS } from "../../shared/crm";
 import { PROSPECTING_CHANNELS } from "../../shared/prospecting";
 import * as db from "../db";
 import { createHeartbeatJob, updateHeartbeatJob } from "../_core/heartbeat";
@@ -9,6 +9,8 @@ import { protectedProcedure, router } from "../_core/trpc";
 
 const stageSchema = z.enum(PIPELINE_STAGES);
 const interestSchema = z.enum(INTEREST_LEVELS);
+const qualificationSchema = z.enum(QUALIFICATION_LEVELS);
+const leadSortSchema = z.enum(LEAD_SORT_OPTIONS);
 const nullableDate = z.coerce.date().nullable().optional();
 
 function userSessionToken(header: string | undefined) {
@@ -24,6 +26,7 @@ export const crmRouter = router({
   leads: router({
     list: protectedProcedure.input(z.object({
       query: z.string().optional(), stage: stageSchema.optional(), sourceId: z.number().int().positive().optional(), city: z.string().optional(), interestLevel: interestSchema.optional(),
+      qualification: qualificationSchema.optional(), sortBy: leadSortSchema.optional(),
     }).optional()).query(({ ctx, input }) => db.listLeads(ctx.user.id, input)),
     get: protectedProcedure.input(z.object({ id: z.number().int().positive() })).query(({ ctx, input }) => db.getLeadDetail(ctx.user.id, input.id)),
     create: protectedProcedure.input(z.object({
