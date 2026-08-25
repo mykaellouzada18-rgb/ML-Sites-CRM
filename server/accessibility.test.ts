@@ -53,6 +53,9 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(detailSheet).toContain("updateLead.mutate");
     expect(detailSheet).toContain("createActivity.mutate");
     expect(detailSheet).toContain("createContact.mutate");
+    expect(detailSheet).toContain("Marcar contato como realizado");
+    expect(detailSheet).toContain("executeAutomationTask.mutate");
+    expect(detailSheet).toContain("mesmo antes do prazo");
   });
 
   it("mantém título acessível mesmo quando a ficha de oportunidade está indisponível", () => {

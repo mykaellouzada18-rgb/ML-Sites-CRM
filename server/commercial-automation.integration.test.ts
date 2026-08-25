@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { activities, automationTasks, companies, notifications, opportunities, prospectingResults, prospectingSearches, prospectingSources } from "../drizzle/schema";
-import { createActivity, createLead, ensureDefaultSources, getCommercialAlerts, getDb, getLeadDetail, importProspectingResults, scanAutomationAttention } from "./db";
+import { createLead, ensureDefaultSources, executeAutomationTask, getCommercialAlerts, getDb, getLeadDetail, importProspectingResults, scanAutomationAttention } from "./db";
 
 const ownerId = 1;
 
@@ -44,10 +44,15 @@ describe("integração de automação comercial", () => {
       await scanAutomationAttention(ownerId);
       expect(await db.select().from(notifications).where(and(eq(notifications.ownerId, ownerId), eq(notifications.opportunityId, manual.opportunityId), eq(notifications.kind, "automation_attention")))).toHaveLength(1);
 
-      await createActivity(ownerId, { opportunityId: manual.opportunityId, companyId: manual.companyId, type: "ligacao", channel: "telefone", interactionType: "primeiro_contato", note: "Primeiro contato da integração.", responsibleName: "Teste integração" });
+      const initialTask = manualDetail?.automationTasks.find(task => task.status === "open");
+      expect(initialTask).toBeDefined();
+      await expect(executeAutomationTask(ownerId, initialTask!.id, { outcome: "Contato de teste realizado antes do prazo." }, "Teste integração")).resolves.toMatchObject({ executed: true, nextStage: "contato_inicial" });
       const advancedDetail = await getLeadDetail(ownerId, manual.opportunityId);
       expect(advancedDetail?.stage).toBe("contato_inicial");
-      expect(advancedDetail?.activities).toEqual(expect.arrayContaining([expect.objectContaining({ interactionType: "mudanca_etapa", origin: "automacao" })]));
+      expect(advancedDetail?.nextFollowUpAt).toBeInstanceOf(Date);
+      expect(advancedDetail?.automationTasks).toEqual(expect.arrayContaining([expect.objectContaining({ id: initialTask!.id, status: "completed" }), expect.objectContaining({ kind: "stage_follow_up", status: "open" })]));
+      expect(advancedDetail?.activities).toEqual(expect.arrayContaining([expect.objectContaining({ interactionType: "contato_concluido", origin: "manual", outcome: "Contato de teste realizado antes do prazo." }), expect.objectContaining({ interactionType: "mudanca_etapa", origin: "automacao" })]));
+      await expect(executeAutomationTask(ownerId, initialTask!.id, {}, "Teste integração")).resolves.toMatchObject({ executed: false, status: "completed" });
 
       const search = await db.insert(prospectingSearches).values({ ownerId, segment: "Barbearia", city: "Bauru", state: "SP", sourceKeys: JSON.stringify(["google_maps"]), prioritizeWithoutWebsite: true, requestedResults: 25, totalFound: 1, withoutWebsiteCount: 1, withWhatsappCount: 1, withInstagramCount: 1, isDemo: true });
       searchId = Number(search[0].insertId);

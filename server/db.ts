@@ -555,6 +555,27 @@ export async function updateAutomationTask(ownerId: number, taskId: number, inpu
   if (input.messageDraft !== undefined) await createInternalActivity(ownerId, { companyId: task.companyId, opportunityId: task.opportunityId, interactionType: "observacao", note: "Rascunho de mensagem automática revisado antes de qualquer envio.", stage: (await getAutomationTaskContext(ownerId, task.opportunityId))?.stage ?? "novo", origin: "manual" });
 }
 
+export async function executeAutomationTask(ownerId: number, taskId: number, input: { outcome?: string }, responsibleName?: string | null) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  const task = (await db.select().from(automationTasks).where(and(eq(automationTasks.ownerId, ownerId), eq(automationTasks.id, taskId))).limit(1))[0];
+  if (!task) throw new Error("Tarefa automática não encontrada.");
+  if (task.status !== "open") return { executed: false as const, status: task.status };
+  const opportunity = await getOpportunityForNotification(ownerId, task.opportunityId);
+  if (!opportunity) throw new Error("Oportunidade não encontrada para esta tarefa.");
+  const now = new Date();
+  await db.update(automationTasks).set({ status: "completed", completedAt: now }).where(and(eq(automationTasks.ownerId, ownerId), eq(automationTasks.id, taskId), eq(automationTasks.status, "open")));
+  await db.update(opportunities).set({ nextFollowUpAt: null, nextFollowUpNote: null, lastContactAt: now }).where(and(eq(opportunities.ownerId, ownerId), eq(opportunities.id, task.opportunityId)));
+  await db.insert(activities).values({ ownerId, companyId: task.companyId, opportunityId: task.opportunityId, type: "nota", channel: "manual", interactionType: "contato_concluido", note: `Contato agendado “${task.title}” marcado como realizado manualmente.`, outcome: input.outcome ?? null, stageAtInteraction: opportunity.stage, origin: "manual", responsibleName: responsibleName ?? null, occurredAt: now });
+  const nextStage = automatedStageForInteraction(opportunity.stage, "primeiro_contato") ?? opportunity.stage;
+  if (nextStage !== opportunity.stage) {
+    await db.update(opportunities).set({ stage: nextStage }).where(and(eq(opportunities.ownerId, ownerId), eq(opportunities.id, task.opportunityId)));
+    await createStageActivity(ownerId, opportunity, nextStage, responsibleName, "automacao");
+  }
+  const nextTask = await scheduleAutomatedTask(ownerId, task.opportunityId, nextStage);
+  return { executed: true as const, status: "completed" as const, nextStage, nextTaskId: nextTask?.id ?? null };
+}
+
 export type ActivityFilters = { query?: string; companyId?: number; interactionType?: typeof activities.interactionType.enumValues[number]; channel?: typeof activities.channel.enumValues[number]; fromDate?: Date; toDate?: Date; responsibleName?: string };
 
 export async function listActivities(ownerId: number, filters: ActivityFilters = {}) {

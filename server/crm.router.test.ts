@@ -7,6 +7,7 @@ const db = vi.hoisted(() => ({
   getPipeline: vi.fn(async () => ({ leads: [], summary: { totalOpportunities: 0 } })),
   listAutomationTasks: vi.fn(async () => []),
   updateAutomationTask: vi.fn(async () => undefined),
+  executeAutomationTask: vi.fn(async () => ({ executed: true, status: "completed", nextStage: "contato_inicial", nextTaskId: 9 })),
   updateLead: vi.fn(async () => undefined),
   moveOpportunity: vi.fn(async () => undefined),
   createActivity: vi.fn(async () => undefined),
@@ -71,6 +72,12 @@ describe("fluxos comerciais do roteador CRM", () => {
     await expect(caller.automation.updateTask({ id: 5, messageDraft: "Mensagem revisada para aprovação manual.", status: "completed" })).resolves.toEqual({ success: true });
     expect(db.listAutomationTasks).toHaveBeenCalledWith(7, 20);
     expect(db.updateAutomationTask).toHaveBeenCalledWith(7, 5, { messageDraft: "Mensagem revisada para aprovação manual.", status: "completed" });
+  });
+
+  it("executa uma tarefa de contato agendada no contrato protegido sem depender do prazo", async () => {
+    const caller = crmRouter.createCaller(createContext());
+    await expect(caller.automation.executeTask({ id: 5, outcome: "Contato validado antes do prazo." })).resolves.toMatchObject({ executed: true, nextStage: "contato_inicial", nextTaskId: 9 });
+    expect(db.executeAutomationTask).toHaveBeenCalledWith(7, 5, { outcome: "Contato validado antes do prazo." }, "CRM Test");
   });
 
   it("encaminha os filtros comerciais para o Pipeline sem criar uma consulta paralela", async () => {

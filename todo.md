@@ -136,3 +136,7 @@
 - [x] Criar tarefa inicial, próximo contato e rascunho também para oportunidades importadas pela Central de Prospecção.
 - [x] Validar por teste de integração a automação em oportunidades novas de todas as origens de entrada do Pipeline.
 - [x] Adicionar teste de integração versionado para criação manual e importação com tarefas, rascunhos, auditoria, alerta e avanço automático de etapa.
+- [x] Analisar o fluxo atual de agenda, tarefas automáticas, histórico e etapas para a conclusão manual imediata.
+- [x] Criar uma ação idempotente para marcar uma tarefa de contato agendada como realizada antes do prazo.
+- [x] Registrar a conclusão no histórico, atualizar a tarefa e acionar o próximo acompanhamento e a etapa automática aplicável.
+- [x] Expor a ação de conclusão na ficha da oportunidade e validar o fluxo completo com testes persistentes.

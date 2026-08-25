@@ -60,6 +60,7 @@ export const crmRouter = router({
       await db.updateAutomationTask(ctx.user.id, id, update);
       return { success: true };
     }),
+    executeTask: protectedProcedure.input(z.object({ id: z.number().int().positive(), outcome: z.string().max(2000).optional() })).mutation(({ ctx, input }) => db.executeAutomationTask(ctx.user.id, input.id, { outcome: input.outcome }, ctx.user.name)),
   }),
   pipeline: router({
     list: protectedProcedure.input(pipelineFiltersSchema.optional()).query(({ ctx, input }) => db.getPipeline(ctx.user.id, input)),
