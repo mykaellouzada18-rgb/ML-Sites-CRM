@@ -27,6 +27,18 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(detailSheet).toContain("Adicionar contato");
   });
 
+  it("mantém o modal Nova oportunidade organizado e preparado para canais automáticos", () => {
+    expect(newLeadDialog).toContain("Dados da empresa");
+    expect(newLeadDialog).toContain("Contatos e presença digital");
+    expect(newLeadDialog).toContain("Comercial");
+    expect(newLeadDialog).toContain("Observações");
+    ["WhatsApp", "Instagram", "Site", "Google Maps", "LinkedIn"].forEach(label => expect(newLeadDialog).toContain(label));
+    expect(newLeadDialog).toContain("sm:grid-cols-2");
+    expect(newLeadDialog).toContain("googleMapsUrl: form.googleMapsUrl");
+    expect(newLeadDialog).toContain("linkedinUrl: form.linkedinUrl");
+    expect(newLeadDialog).toContain('get("modal") === "new-opportunity"');
+  });
+
   it("mantém ações explícitas para movimentação e acompanhamento da oportunidade", () => {
     expect(pipeline).toContain("move.mutate");
     expect(detailSheet).toContain("updateLead.mutate");

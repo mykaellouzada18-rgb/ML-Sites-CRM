@@ -133,7 +133,7 @@ export async function getLeadDetail(ownerId: number, opportunityId: number) {
 }
 
 export async function createLead(ownerId: number, input: {
-  companyName: string; segment?: string; city?: string; state?: string; phone?: string; whatsapp?: string;
+  companyName: string; segment?: string; city?: string; state?: string; phone?: string; whatsapp?: string; instagram?: string; website?: string; googleMapsUrl?: string; linkedinUrl?: string;
   sourceId: number; potentialValue?: number; stage?: PipelineStage; nextFollowUpAt?: Date | null; interestLevel?: typeof opportunities.interestLevel.enumValues[number] | null; notes?: string;
 }) {
   const db = await getDb();
@@ -141,7 +141,7 @@ export async function createLead(ownerId: number, input: {
   await assertOwnedSource(ownerId, input.sourceId);
   const companyResult = await db.insert(companies).values({
     ownerId, name: input.companyName, segment: input.segment ?? null, city: input.city ?? null, state: input.state ?? null,
-    phone: input.phone ?? null, whatsapp: input.whatsapp ?? null, sourceId: input.sourceId, notes: input.notes ?? null,
+    phone: input.phone ?? null, whatsapp: input.whatsapp ?? null, instagram: input.instagram ?? null, website: input.website ?? null, googleMapsUrl: input.googleMapsUrl ?? null, linkedinUrl: input.linkedinUrl ?? null, sourceId: input.sourceId, notes: input.notes ?? null,
   });
   const companyId = Number(companyResult[0].insertId);
   const opportunityResult = await db.insert(opportunities).values({

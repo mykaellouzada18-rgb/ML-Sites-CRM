@@ -27,7 +27,7 @@ export const crmRouter = router({
     get: protectedProcedure.input(z.object({ id: z.number().int().positive() })).query(({ ctx, input }) => db.getLeadDetail(ctx.user.id, input.id)),
     create: protectedProcedure.input(z.object({
       companyName: z.string().min(2).max(255), segment: z.string().max(160).optional(), city: z.string().max(120).optional(), state: z.string().length(2).optional(),
-      phone: z.string().max(32).optional(), whatsapp: z.string().max(32).optional(), sourceId: z.number().int().positive(), potentialValue: z.number().min(0).optional(),
+      phone: z.string().max(32).optional(), whatsapp: z.string().max(32).optional(), instagram: z.string().max(255).optional(), website: z.string().max(500).optional(), googleMapsUrl: z.string().max(500).optional(), linkedinUrl: z.string().max(500).optional(), sourceId: z.number().int().positive(), potentialValue: z.number().min(0).optional(),
       stage: stageSchema.optional(), nextFollowUpAt: nullableDate, interestLevel: interestSchema.nullable().optional(), notes: z.string().max(5000).optional(),
     })).mutation(({ ctx, input }) => db.createLead(ctx.user.id, input)),
     update: protectedProcedure.input(z.object({

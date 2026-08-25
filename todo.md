@@ -14,7 +14,7 @@
 - [x] Adicionar dados de exemplo coerentes exclusivamente para demonstração do MVP e fluxos de estado vazios.
 - [x] Escrever e executar testes unitários para cálculos comerciais e regras de acompanhamento.
 - [x] Verificar os fluxos principais, layout desktop e mobile, acessibilidade básica e erros de compilação.
-- [ ] Salvar uma versão final com todas as tarefas concluídas e orientar a ativação do agendamento de avisos.
+- [x] Salvar uma versão final com todas as tarefas concluídas e orientar a ativação do agendamento de avisos.
 - [x] Exibir o valor vendido e uma visualização gráfica completa de composição do pipeline no dashboard.
 - [x] Adicionar gestão visível de empresas e contatos, com criação e edição de contatos na área detalhada do lead.
 - [x] Completar a edição financeira da oportunidade com valor de proposta, valor fechado e status financeiro.
@@ -31,3 +31,10 @@
 - [x] Completar as operações administrativas de oportunidades, incluindo atualização e remoção controlada.
 - [x] Remover o campo legado de fonte fixa e tornar a fonte relacional obrigatória em todos os fluxos novos.
 - [x] Adicionar proteção explícita para exclusão de empresas com oportunidades e manter a remoção de contatos limitada à empresa proprietária.
+- [x] Adicionar os campos WhatsApp, Instagram, Site, Google Maps e LinkedIn ao formulário Nova oportunidade.
+- [x] Organizar visualmente o formulário em Dados da empresa, Contatos e presença digital, Comercial e Observações.
+- [x] Persistir os novos dados de contato e presença digital no cadastro da empresa criado com a oportunidade.
+- [x] Validar o formulário ajustado em desktop e mobile sem alterar as demais áreas do CRM.
+- [ ] Salvar e entregar a atualização do formulário de nova oportunidade.
+- [x] Validar o conteúdo e o contrato do modal Nova oportunidade com os novos campos opcionais.
+- [x] Validar visualmente o modal Nova oportunidade aberto em desktop e mobile.
