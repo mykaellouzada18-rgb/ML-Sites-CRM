@@ -61,6 +61,13 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(detailSheet).toContain("updateLead.mutate({ id: lead.id, stage: next");
   });
 
+  it("mantém a qualificação com pontuação destacada, progresso, critérios e ação para completar dados", () => {
+    ["Pontuação atual", "Por que este lead é prioritário?", "Dados pendentes", "Completar qualificação", "qualification-form", "role=\"progressbar\""].forEach(label => expect(detailSheet).toContain(label));
+    const leads = source("client/src/pages/Leads.tsx");
+    expect(leads).toContain("Prioridade comercial");
+    expect(leads).toContain("Pontos");
+  });
+
   it("mantém a Central de Prospecção identificada, configurável e sem fontes externas reais", () => {
     const prospecting = source("client/src/pages/Prospecting.tsx");
     ["Central de Prospecção", "Configurar prospecção", "Resultados da prospecção", "Resumo da prospecção", "Histórico de pesquisas", "Dados de demonstração"].forEach(label => expect(prospecting).toContain(label));

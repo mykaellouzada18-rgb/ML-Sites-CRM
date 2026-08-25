@@ -88,3 +88,7 @@
 - [x] Criar a seção Qualificação da oportunidade na ficha detalhada com critérios, pendências e observações.
 - [x] Cobrir regras e fluxos de qualificação com testes, validar responsividade e salvar a atualização.
 - [x] Corrigir o DialogContent sem título acessível no estado vazio da ficha de oportunidade e cobrir a regressão.
+- [x] Reestruturar visualmente o bloco Qualificação da oportunidade sem alterar regras, dados ou pontuação.
+- [x] Apresentar critérios e dados pendentes com hierarquia, legibilidade e ação de completar qualificação.
+- [x] Dar destaque escaneável a pontuação, nível e fatores principais na listagem de oportunidades.
+- [x] Validar o refinamento em desktop e mobile, preservar acessibilidade e salvar a atualização visual.
