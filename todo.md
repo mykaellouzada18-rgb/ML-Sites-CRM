@@ -149,3 +149,7 @@
 - [x] Modelar o estado de espera de resposta, a transferência para atendimento humano, a recusa e a limitação de uma única mensagem inicial.
 - [x] Preparar contratos e interface de acompanhamento do bot sem credenciais, chamadas à Meta ou disparos reais.
 - [x] Cobrir por testes o fluxo futuro de interesse, recusa, ausência de resposta e bloqueio de continuidade automática da conversa.
+- [x] Verificar os requisitos oficiais de credenciais da WhatsApp Business Platform e a arquitetura atual de configuração.
+- [x] Adicionar as variáveis de ambiente exclusivas do servidor para a futura integração oficial da Meta.
+- [x] Validar que nenhuma credencial é exposta no frontend, persistida no banco ou usada para envio ou webhook nesta etapa.
+- [x] Testar a preparação de configuração e documentar as credenciais oficiais que o usuário deverá fornecer posteriormente.
