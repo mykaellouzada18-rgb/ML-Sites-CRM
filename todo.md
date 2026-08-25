@@ -92,3 +92,4 @@
 - [x] Apresentar critérios e dados pendentes com hierarquia, legibilidade e ação de completar qualificação.
 - [x] Dar destaque escaneável a pontuação, nível e fatores principais na listagem de oportunidades.
 - [x] Validar o refinamento em desktop e mobile, preservar acessibilidade e salvar a atualização visual.
+- [x] Remover da listagem os fatores textuais e os pontos individuais, preservando pontuação total e classificação.
