@@ -110,3 +110,4 @@
 - [x] Criar consulta de agenda segmentada por atraso, hoje, amanhã e próximos dias com dados reais e ações protegidas.
 - [x] Conectar cards, filtros, timeline com ícones e abertura de oportunidade na área Atividades.
 - [x] Validar o fluxo comercial completo, incluindo importação da Central de Prospecção, com dados controlados e limpeza posterior.
+- [x] Corrigir o DialogContent sem título acessível acionado na ficha de oportunidade e cobrir a regressão.

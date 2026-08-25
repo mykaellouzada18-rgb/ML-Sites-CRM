@@ -50,6 +50,8 @@ describe("controles críticos e acessibilidade básica", () => {
 
   it("mantém título acessível mesmo quando a ficha de oportunidade está indisponível", () => {
     expect(detailSheet).toContain("Oportunidade indisponível");
+    expect(detailSheet).toContain("Carregando oportunidade");
+    expect(detailSheet).toContain("Os dados da oportunidade selecionada estão sendo carregados");
     expect(detailSheet).toContain("SheetHeader className=\"sr-only\"");
     expect(detailSheet).toContain("A oportunidade selecionada não foi encontrada");
   });
