@@ -32,8 +32,8 @@ import { formatDate } from "@/lib/crm-format";
 
 const menuItems = [
   { icon: LayoutDashboard, label: "Visão geral", path: "/" },
-  { icon: Building2, label: "Empresas", path: "/leads" },
   { icon: Search, label: "Prospecção", path: "/prospeccao" },
+  { icon: Building2, label: "Empresas", path: "/leads" },
   { icon: Workflow, label: "Pipeline", path: "/pipeline" },
   { icon: Activity, label: "Atividades", path: "/atividades" },
   { icon: Settings2, label: "Configurações", path: "/configuracoes" },

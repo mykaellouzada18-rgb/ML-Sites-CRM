@@ -18,6 +18,13 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(layout).toContain('aria-label="Toggle navigation"');
   });
 
+  it("mantém a navegação lateral na ordem do funil comercial e vinculada à rota ativa", () => {
+    const labels = ["Visão geral", "Prospecção", "Empresas", "Pipeline", "Atividades", "Configurações"];
+    const positions = labels.map(label => layout.indexOf(`label: "${label}"`));
+    expect(positions.every((position, index) => position > (positions[index - 1] ?? -1))).toBe(true);
+    expect(layout).toContain("location === item.path");
+  });
+
   it("mantém rótulos e ações nos formulários comerciais principais", () => {
     expect(newLeadDialog).toContain("Nome da empresa");
     expect(newLeadDialog).toContain("Fonte da prospecção");

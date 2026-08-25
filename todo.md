@@ -111,3 +111,6 @@
 - [x] Conectar cards, filtros, timeline com ícones e abertura de oportunidade na área Atividades.
 - [x] Validar o fluxo comercial completo, incluindo importação da Central de Prospecção, com dados controlados e limpeza posterior.
 - [x] Corrigir o DialogContent sem título acessível acionado na ficha de oportunidade e cobrir a regressão.
+- [x] Reordenar visualmente a navegação lateral para Visão geral, Prospecção, Empresas, Pipeline, Atividades e Configurações.
+- [x] Validar todas as rotas e o destaque ativo após a reorganização do menu.
+- [x] Adicionar cobertura de regressão para a ordem do menu lateral e o vínculo de rota ativa.
