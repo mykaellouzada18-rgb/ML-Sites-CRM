@@ -2,6 +2,7 @@ import { and, desc, eq, gte, inArray, like, lte, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   activities,
+  automationTasks,
   companies,
   contacts,
   crmPreferences,
@@ -14,6 +15,7 @@ import {
   users,
 } from "../drizzle/schema";
 import { PIPELINE_STAGES, SOURCE_LABELS, STAGE_META, type LeadSortOption, type PipelineStage, type QualificationLevel } from "../shared/crm";
+import { automatedFollowUpForStage, automatedStageForInteraction, buildCommercialMessageSuggestion, type AutomationTaskStatus } from "../shared/commercial-automation";
 import { createDemoProspectingResults, PROSPECTING_CHANNEL_LABELS, type ProspectingChannel } from "../shared/prospecting";
 import { calculateOpportunityQualification, decideProspectingImport, removalGuard, stageChangeActivityNote, stageNotificationTitle } from "../shared/crm-rules";
 import { buildAutomationAlerts, buildFollowUpNotifications, calculateCommercialMetrics, calculatePipelineSummary } from "../shared/crm-metrics";
@@ -146,10 +148,12 @@ export async function importProspectingResults(ownerId: number, resultIds: numbe
     });
     const companyId = Number(companyInsert[0].insertId);
     existingCompanies.push({ id: companyId, name: result.name, phone: result.phone, googlePlaceId: importMetadata.googlePlaceId });
-    const opportunityInsert = await db.insert(opportunities).values({ ownerId, companyId, title: `Oportunidade — ${result.name}`, stage: "novo", potentialValue: "0" });
+    const stage: PipelineStage = "novo";
+    const opportunityInsert = await db.insert(opportunities).values({ ownerId, companyId, title: `Oportunidade — ${result.name}`, stage, potentialValue: "0" });
     const opportunityId = Number(opportunityInsert[0].insertId);
     await db.insert(notifications).values({ ownerId, opportunityId, kind: "opportunity_created", title: "Nova oportunidade importada", body: `${result.name}: importada pela Central de Prospecção.` });
-    await createInternalActivity(ownerId, { companyId, opportunityId, interactionType: "empresa_importada", note: "Empresa importada pela Central de Prospecção.", stage: "novo", responsibleName });
+    await createInternalActivity(ownerId, { companyId, opportunityId, interactionType: "empresa_importada", note: "Empresa importada pela Central de Prospecção.", stage, responsibleName, origin: "automacao" });
+    await scheduleAutomatedTask(ownerId, opportunityId, stage);
     await db.update(prospectingResults).set({ importedCompanyId: companyId, importedAt: new Date() }).where(eq(prospectingResults.id, result.id));
     imported += 1;
     importedBySearch.set(row.searchId, (importedBySearch.get(row.searchId) ?? 0) + 1);
@@ -261,11 +265,12 @@ export async function getLeadDetail(ownerId: number, opportunityId: number) {
   if (!lead) return null;
   const contactRows = await db.select().from(contacts).where(eq(contacts.companyId, lead.companyId)).orderBy(desc(contacts.isPrimary));
   const activityRows = await db.select().from(activities).where(and(eq(activities.ownerId, ownerId), eq(activities.opportunityId, opportunityId))).orderBy(desc(activities.occurredAt));
+  const taskRows = await listAutomationTasks(ownerId, opportunityId);
   const qualification = calculateOpportunityQualification({
     name: lead.companyName, segment: lead.segment, city: lead.city, state: lead.state, phone: lead.phone, whatsapp: lead.whatsapp, instagram: lead.instagram,
     website: lead.website, googleMapsUrl: lead.googleMapsUrl, linkedinUrl: lead.linkedinUrl, sourceName: lead.sourceName, needsScheduling: lead.needsScheduling,
   });
-  return { ...lead, qualification, contacts: contactRows, activities: activityRows };
+  return { ...lead, qualification, contacts: contactRows, activities: activityRows, automationTasks: taskRows };
 }
 
 export async function createLead(ownerId: number, input: {
@@ -280,14 +285,15 @@ export async function createLead(ownerId: number, input: {
     phone: input.phone ?? null, whatsapp: input.whatsapp ?? null, instagram: input.instagram ?? null, website: input.website ?? null, googleMapsUrl: input.googleMapsUrl ?? null, linkedinUrl: input.linkedinUrl ?? null, sourceId: input.sourceId, notes: input.notes ?? null,
   });
   const companyId = Number(companyResult[0].insertId);
+  const stage = input.stage ?? "novo";
   const opportunityResult = await db.insert(opportunities).values({
     ownerId, companyId, title: `Oportunidade — ${input.companyName}`, stage: input.stage ?? "novo", potentialValue: money(input.potentialValue) ?? "0",
     nextFollowUpAt: input.nextFollowUpAt ?? null, interestLevel: input.interestLevel ?? null,
   });
   const opportunityId = Number(opportunityResult[0].insertId);
   await db.insert(notifications).values({ ownerId, opportunityId, kind: "opportunity_created", title: "Nova oportunidade", body: `${input.companyName}: oportunidade adicionada ao pipeline.` });
-  await createInternalActivity(ownerId, { companyId, opportunityId, interactionType: "oportunidade_criada", note: "Nova oportunidade criada no CRM.", stage: input.stage ?? "novo", responsibleName });
-  if (input.nextFollowUpAt) await createInternalActivity(ownerId, { companyId, opportunityId, interactionType: "contato_agendado", note: followUpScheduledNote(input.nextFollowUpAt, null), stage: input.stage ?? "novo", responsibleName });
+  await createInternalActivity(ownerId, { companyId, opportunityId, interactionType: "oportunidade_criada", note: "Nova oportunidade criada no CRM.", stage, responsibleName, origin: "automacao" });
+  await scheduleAutomatedTask(ownerId, opportunityId, stage);
   return { companyId, opportunityId };
 }
 
@@ -313,7 +319,8 @@ export async function updateLead(ownerId: number, opportunityId: number, input: 
   await db.update(opportunities).set(update).where(and(eq(opportunities.id, opportunityId), eq(opportunities.ownerId, ownerId)));
   if (input.stage && previous && previous.stage !== input.stage) {
     await createStageNotification(ownerId, previous, input.stage);
-    await createStageActivity(ownerId, previous, input.stage, responsibleName);
+    await createStageActivity(ownerId, previous, input.stage, responsibleName, "manual");
+    await scheduleAutomatedTask(ownerId, opportunityId, input.stage);
   }
   if (previous && followUpChanged && input.nextFollowUpAt) {
     await createInternalActivity(ownerId, { companyId: previous.companyId, opportunityId, interactionType: "contato_agendado", note: followUpScheduledNote(input.nextFollowUpAt, input.nextFollowUpNote ?? null), stage: input.stage ?? previous.stage, responsibleName });
@@ -457,7 +464,8 @@ export async function moveOpportunity(ownerId: number, opportunityId: number, st
   await db.update(opportunities).set({ stage }).where(and(eq(opportunities.id, opportunityId), eq(opportunities.ownerId, ownerId)));
   if (previous.stage !== stage) {
     await createStageNotification(ownerId, previous, stage);
-    await createStageActivity(ownerId, previous, stage, responsibleName);
+    await createStageActivity(ownerId, previous, stage, responsibleName, "manual");
+    await scheduleAutomatedTask(ownerId, opportunityId, stage);
   }
 }
 
@@ -477,14 +485,40 @@ async function createStageNotification(ownerId: number, opportunity: NonNullable
   await db.insert(notifications).values({ ownerId, opportunityId: opportunity.id, kind: "stage_change", title, body: `${opportunity.companyName}: ${opportunity.title}` });
 }
 
-async function createStageActivity(ownerId: number, opportunity: NonNullable<Awaited<ReturnType<typeof getOpportunityForNotification>>>, stage: PipelineStage, responsibleName?: string | null) {
-  await createInternalActivity(ownerId, { companyId: opportunity.companyId, opportunityId: opportunity.id, interactionType: "mudanca_etapa", note: stageChangeActivityNote(opportunity.stage, stage), stage, responsibleName });
+async function createStageActivity(ownerId: number, opportunity: NonNullable<Awaited<ReturnType<typeof getOpportunityForNotification>>>, stage: PipelineStage, responsibleName?: string | null, origin: "manual" | "automacao" = "manual") {
+  await createInternalActivity(ownerId, { companyId: opportunity.companyId, opportunityId: opportunity.id, interactionType: "mudanca_etapa", note: stageChangeActivityNote(opportunity.stage, stage), stage, responsibleName, origin });
 }
 
-async function createInternalActivity(ownerId: number, input: { companyId: number; opportunityId: number; interactionType: typeof activities.interactionType.enumValues[number]; note: string; stage: PipelineStage; responsibleName?: string | null; occurredAt?: Date }) {
+async function createInternalActivity(ownerId: number, input: { companyId: number; opportunityId: number; interactionType: typeof activities.interactionType.enumValues[number]; note: string; stage: PipelineStage; responsibleName?: string | null; occurredAt?: Date; origin?: "manual" | "automacao" }) {
   const db = await getDb();
   if (!db) return;
-  await db.insert(activities).values({ ownerId, companyId: input.companyId, opportunityId: input.opportunityId, type: "nota", channel: "manual", interactionType: input.interactionType, note: input.note, outcome: null, stageAtInteraction: input.stage, origin: "manual", responsibleName: input.responsibleName ?? null, occurredAt: input.occurredAt ?? new Date() });
+  const origin = input.origin ?? "manual";
+  await db.insert(activities).values({ ownerId, companyId: input.companyId, opportunityId: input.opportunityId, type: "nota", channel: origin === "automacao" ? "automacao" : "manual", interactionType: input.interactionType, note: input.note, outcome: null, stageAtInteraction: input.stage, origin, responsibleName: input.responsibleName ?? null, occurredAt: input.occurredAt ?? new Date() });
+}
+
+async function getAutomationTaskContext(ownerId: number, opportunityId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  return (await db.select({ id: opportunities.id, companyId: companies.id, companyName: companies.name, stage: opportunities.stage, needsScheduling: opportunities.needsScheduling, segment: companies.segment, city: companies.city, state: companies.state, phone: companies.phone, whatsapp: companies.whatsapp, instagram: companies.instagram, website: companies.website, googleMapsUrl: companies.googleMapsUrl, linkedinUrl: companies.linkedinUrl, sourceName: prospectingSources.name })
+    .from(opportunities).innerJoin(companies, eq(opportunities.companyId, companies.id)).leftJoin(prospectingSources, eq(companies.sourceId, prospectingSources.id))
+    .where(and(eq(opportunities.ownerId, ownerId), eq(opportunities.id, opportunityId))).limit(1))[0] ?? null;
+}
+
+async function scheduleAutomatedTask(ownerId: number, opportunityId: number, stage: PipelineStage) {
+  const db = await getDb();
+  const plan = automatedFollowUpForStage(stage);
+  const context = await getAutomationTaskContext(ownerId, opportunityId);
+  if (!db || !plan || !context) return null;
+  const now = new Date();
+  const previousOpenTasks = await db.select({ title: automationTasks.title }).from(automationTasks).where(and(eq(automationTasks.ownerId, ownerId), eq(automationTasks.opportunityId, opportunityId), eq(automationTasks.status, "open")));
+  if (previousOpenTasks.length) await db.update(automationTasks).set({ status: "dismissed", completedAt: now }).where(and(eq(automationTasks.ownerId, ownerId), eq(automationTasks.opportunityId, opportunityId), eq(automationTasks.status, "open")));
+  const qualification = calculateOpportunityQualification(context);
+  const messageDraft = buildCommercialMessageSuggestion({ companyName: context.companyName, segment: context.segment, city: context.city, state: context.state, website: context.website, instagram: context.instagram, whatsapp: context.whatsapp, qualification: qualification.classification });
+  const taskResult = await db.insert(automationTasks).values({ ownerId, companyId: context.companyId, opportunityId, kind: plan.taskKind, status: "open", title: plan.title, dueAt: plan.dueAt, messageDraft, automationReason: `Criada automaticamente ao entrar na etapa ${STAGE_META[stage].label}.` });
+  await db.update(opportunities).set({ nextFollowUpAt: plan.dueAt, nextFollowUpNote: `Automação: ${plan.title}` }).where(and(eq(opportunities.ownerId, ownerId), eq(opportunities.id, opportunityId)));
+  if (previousOpenTasks.length) await createInternalActivity(ownerId, { companyId: context.companyId, opportunityId, interactionType: "observacao", note: `Automação dispensou ${previousOpenTasks.length} tarefa${previousOpenTasks.length === 1 ? " aberta" : "s abertas"} ao atualizar a etapa comercial.`, stage, origin: "automacao" });
+  await createInternalActivity(ownerId, { companyId: context.companyId, opportunityId, interactionType: "contato_agendado", note: `Automação criou a tarefa “${plan.title}” e definiu o próximo contato para ${plan.dueAt.toLocaleString("pt-BR")}.`, stage, origin: "automacao" });
+  return { id: Number(taskResult[0].insertId), dueAt: plan.dueAt };
 }
 
 function sameDate(left: Date | null | undefined, right: Date | null | undefined) { return Number(left ?? 0) === Number(right ?? 0); }
@@ -497,6 +531,28 @@ export async function createActivity(ownerId: number, input: { opportunityId: nu
   if (!opportunity || opportunity.companyId !== input.companyId) throw new Error("Oportunidade não encontrada para esta empresa.");
   await db.insert(activities).values({ ownerId, ...input, type: input.type ?? "nota", outcome: input.outcome ?? null, stageAtInteraction: input.stageAtInteraction ?? opportunity.stage, origin: input.origin ?? "manual", responsibleName: input.responsibleName ?? null, occurredAt: input.occurredAt ?? new Date() });
   if (input.interactionType !== "mudanca_etapa") await db.update(opportunities).set({ lastContactAt: input.occurredAt ?? new Date() }).where(and(eq(opportunities.id, input.opportunityId), eq(opportunities.ownerId, ownerId)));
+  const automatedStage = automatedStageForInteraction(opportunity.stage, input.interactionType);
+  if (automatedStage && automatedStage !== opportunity.stage) {
+    await db.update(opportunities).set({ stage: automatedStage }).where(and(eq(opportunities.id, input.opportunityId), eq(opportunities.ownerId, ownerId)));
+    await createStageActivity(ownerId, { id: input.opportunityId, companyId: opportunity.companyId, stage: opportunity.stage, title: "", companyName: "", nextFollowUpAt: null, nextFollowUpNote: null, interestLevel: null, needsWebsite: null, needsScheduling: null, needsPaidMedia: null, budget: null, qualificationNotes: null }, automatedStage, input.responsibleName, "automacao");
+    await scheduleAutomatedTask(ownerId, input.opportunityId, automatedStage);
+  }
+}
+
+export async function listAutomationTasks(ownerId: number, opportunityId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(automationTasks).where(and(eq(automationTasks.ownerId, ownerId), eq(automationTasks.opportunityId, opportunityId))).orderBy(desc(automationTasks.createdAt));
+}
+
+export async function updateAutomationTask(ownerId: number, taskId: number, input: { messageDraft?: string; status?: AutomationTaskStatus }) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  const task = (await db.select().from(automationTasks).where(and(eq(automationTasks.ownerId, ownerId), eq(automationTasks.id, taskId))).limit(1))[0];
+  if (!task) throw new Error("Tarefa automática não encontrada.");
+  const status = input.status ?? task.status;
+  await db.update(automationTasks).set({ ...input, completedAt: status === "open" ? null : new Date() }).where(and(eq(automationTasks.ownerId, ownerId), eq(automationTasks.id, taskId)));
+  if (input.messageDraft !== undefined) await createInternalActivity(ownerId, { companyId: task.companyId, opportunityId: task.opportunityId, interactionType: "observacao", note: "Rascunho de mensagem automática revisado antes de qualquer envio.", stage: (await getAutomationTaskContext(ownerId, task.opportunityId))?.stage ?? "novo", origin: "manual" });
 }
 
 export type ActivityFilters = { query?: string; companyId?: number; interactionType?: typeof activities.interactionType.enumValues[number]; channel?: typeof activities.channel.enumValues[number]; fromDate?: Date; toDate?: Date; responsibleName?: string };
@@ -644,7 +700,23 @@ export async function scanFollowUps(ownerId: number) {
     return [{ ownerId, opportunityId: candidate.id, kind: notification.kind, title: notification.kind === "follow_up_overdue" ? "Acompanhamento atrasado" : "Acompanhamento próximo", body: `${candidate.companyName}: ${candidate.title}` }];
   });
   if (rowsToCreate.length) await db.insert(notifications).values(rowsToCreate);
-  return { created: rowsToCreate.length };
+  const automationAlerts = await scanAutomationAttention(ownerId);
+  return { created: rowsToCreate.length + automationAlerts.created };
+}
+
+export async function scanAutomationAttention(ownerId: number) {
+  const db = await getDb();
+  if (!db) return { created: 0 };
+  const now = new Date();
+  const startOfDay = new Date(now); startOfDay.setHours(0, 0, 0, 0);
+  const alertOverview = await getCommercialAlerts(ownerId);
+  const stalled = alertOverview.alerts.filter(alert => alert.kind === "stalled_opportunity");
+  if (!stalled.length) return { created: 0 };
+  const existing = await db.select({ opportunityId: notifications.opportunityId }).from(notifications).where(and(eq(notifications.ownerId, ownerId), eq(notifications.kind, "automation_attention"), gte(notifications.createdAt, startOfDay)));
+  const existingIds = new Set(existing.map(row => row.opportunityId));
+  const rows = stalled.filter(alert => !existingIds.has(alert.opportunityId)).map(alert => ({ ownerId, opportunityId: alert.opportunityId, kind: "automation_attention" as const, title: "Acompanhamento comercial necessário", body: `${alert.companyName}: ${alert.title.toLocaleLowerCase()}.` }));
+  if (rows.length) await db.insert(notifications).values(rows);
+  return { created: rows.length };
 }
 
 export async function seedDemoData(ownerId: number) {

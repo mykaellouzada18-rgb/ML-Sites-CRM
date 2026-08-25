@@ -1,6 +1,7 @@
 import { relations } from "drizzle-orm";
 import { boolean, decimal, index, int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 import { ACTIVITY_CHANNELS, ACTIVITY_TYPES, INTERACTION_TYPES, INTEREST_LEVELS, PIPELINE_STAGES } from "../shared/crm";
+import { AUTOMATION_TASK_KINDS, AUTOMATION_TASK_STATUSES } from "../shared/commercial-automation";
 
 export const users = mysqlTable("users", {
   id: int("id").autoincrement().primaryKey(),
@@ -152,12 +153,28 @@ export const notifications = mysqlTable("notifications", {
   id: int("id").autoincrement().primaryKey(),
   ownerId: int("ownerId").notNull().references(() => users.id, { onDelete: "cascade" }),
   opportunityId: int("opportunityId").references(() => opportunities.id, { onDelete: "cascade" }),
-  kind: mysqlEnum("kind", ["follow_up_due", "follow_up_overdue", "stage_change", "opportunity_created"]).notNull(),
+  kind: mysqlEnum("kind", ["follow_up_due", "follow_up_overdue", "stage_change", "opportunity_created", "automation_attention"]).notNull(),
   title: varchar("title", { length: 255 }).notNull(),
   body: text("body").notNull(),
   readAt: timestamp("readAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [index("notifications_owner_idx").on(table.ownerId), index("notifications_opportunity_idx").on(table.opportunityId)]);
+
+export const automationTasks = mysqlTable("automationTasks", {
+  id: int("id").autoincrement().primaryKey(),
+  ownerId: int("ownerId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  companyId: int("companyId").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  opportunityId: int("opportunityId").notNull().references(() => opportunities.id, { onDelete: "cascade" }),
+  kind: mysqlEnum("kind", AUTOMATION_TASK_KINDS).notNull(),
+  status: mysqlEnum("status", AUTOMATION_TASK_STATUSES).notNull().default("open"),
+  title: varchar("title", { length: 255 }).notNull(),
+  dueAt: timestamp("dueAt").notNull(),
+  messageDraft: text("messageDraft").notNull(),
+  automationReason: text("automationReason").notNull(),
+  completedAt: timestamp("completedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => [index("automation_tasks_owner_idx").on(table.ownerId), index("automation_tasks_opportunity_idx").on(table.opportunityId), index("automation_tasks_status_due_idx").on(table.status, table.dueAt)]);
 
 export const crmPreferences = mysqlTable("crmPreferences", {
   id: int("id").autoincrement().primaryKey(),
@@ -175,6 +192,7 @@ export const usersRelations = relations(users, ({ many }) => ({
   opportunities: many(opportunities),
   activities: many(activities),
   notifications: many(notifications),
+  automationTasks: many(automationTasks),
 }));
 
 export const companiesRelations = relations(companies, ({ one, many }) => ({
@@ -183,6 +201,7 @@ export const companiesRelations = relations(companies, ({ one, many }) => ({
   contacts: many(contacts),
   opportunities: many(opportunities),
   activities: many(activities),
+  automationTasks: many(automationTasks),
 }));
 
 export const prospectingSourcesRelations = relations(prospectingSources, ({ one, many }) => ({
@@ -195,6 +214,7 @@ export const opportunitiesRelations = relations(opportunities, ({ one, many }) =
   company: one(companies, { fields: [opportunities.companyId], references: [companies.id] }),
   activities: many(activities),
   notifications: many(notifications),
+  automationTasks: many(automationTasks),
 }));
 
 export type User = typeof users.$inferSelect;

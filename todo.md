@@ -127,3 +127,12 @@
 - [x] Validar no cliente e no servidor a data de próximo contato, evitando persistência de datas inválidas.
 - [x] Cobrir o fluxo de agendamento com teste de regressão e salvar a correção.
 - [x] Aplicar a validação de data também ao reagendamento de contato pela área de Atividades.
+- [x] Analisar e documentar os fluxos existentes de oportunidades, agenda, alertas, atividades e etapas para automação interna.
+- [x] Criar tarefa automática e próximo contato inicial ao entrar uma nova oportunidade no Pipeline.
+- [x] Definir próximo contato automático por etapa e registrar cada execução automática no histórico auditável.
+- [x] Gerar sugestão de mensagem comercial editável baseada em dados reais da empresa e qualificação, sem envio externo.
+- [x] Detectar oportunidades sem interação, gerar alertas de acompanhamento e atualizar etapa após ação comercial registrada.
+- [x] Validar os fluxos de criação, tarefa, sugestão, histórico, alerta e atualização de etapa com testes completos.
+- [x] Criar tarefa inicial, próximo contato e rascunho também para oportunidades importadas pela Central de Prospecção.
+- [x] Validar por teste de integração a automação em oportunidades novas de todas as origens de entrada do Pipeline.
+- [x] Adicionar teste de integração versionado para criação manual e importação com tarefas, rascunhos, auditoria, alerta e avanço automático de etapa.

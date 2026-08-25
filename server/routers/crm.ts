@@ -53,6 +53,14 @@ export const crmRouter = router({
     }),
     delete: protectedProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ ctx, input }) => { await db.deleteLead(ctx.user.id, input.id); return { success: true }; }),
   }),
+  automation: router({
+    tasks: protectedProcedure.input(z.object({ opportunityId: z.number().int().positive() })).query(({ ctx, input }) => db.listAutomationTasks(ctx.user.id, input.opportunityId)),
+    updateTask: protectedProcedure.input(z.object({ id: z.number().int().positive(), messageDraft: z.string().min(1).max(5000).optional(), status: z.enum(["open", "completed", "dismissed"]).optional() })).mutation(async ({ ctx, input }) => {
+      const { id, ...update } = input;
+      await db.updateAutomationTask(ctx.user.id, id, update);
+      return { success: true };
+    }),
+  }),
   pipeline: router({
     list: protectedProcedure.input(pipelineFiltersSchema.optional()).query(({ ctx, input }) => db.getPipeline(ctx.user.id, input)),
     move: protectedProcedure.input(z.object({ id: z.number().int().positive(), stage: stageSchema })).mutation(async ({ ctx, input }) => {

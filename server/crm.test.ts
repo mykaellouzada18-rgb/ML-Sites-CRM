@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PIPELINE_STAGES, STAGE_META, openPipelineStages } from "../shared/crm";
 import { calculateOpportunityQualification, decideProspectingImport, findImportedCompanyDuplicate, mapProspectingResultForCompany, removalGuard, stageChangeActivityNote, stageNotificationTitle } from "../shared/crm-rules";
 import { buildAutomationAlerts, buildFollowUpNotifications, calculateCommercialMetrics, calculatePipelineSummary } from "../shared/crm-metrics";
+import { automatedFollowUpForStage, automatedStageForInteraction, buildCommercialMessageSuggestion } from "../shared/commercial-automation";
 
 describe("domínio do pipeline comercial", () => {
   it("mantém todas as etapas com metadados de interface", () => {
@@ -82,6 +83,24 @@ describe("domínio do pipeline comercial", () => {
     expect(buildAutomationAlerts([{ id: 4, companyId: 4, companyName: "Alta com interação sem próxima ação", stage: "interessado", nextFollowUpAt: null, qualification: "prioridade_maxima", hasInteraction: true, lastMovementAt: new Date("2026-08-24T10:00:00.000Z") }], now)).toEqual(
       buildAutomationAlerts([{ id: 4, companyId: 4, companyName: "Alta com interação sem próxima ação", stage: "interessado", nextFollowUpAt: null, qualification: "prioridade_maxima", hasInteraction: true, lastMovementAt: new Date("2026-08-24T10:00:00.000Z") }], now),
     );
+  });
+
+  it("cria tarefa de contato e sugestão de mensagem interna a partir dos dados comerciais reais", () => {
+    const task = automatedFollowUpForStage("novo", new Date("2026-08-25T12:00:00.000Z"));
+    const message = buildCommercialMessageSuggestion({ companyName: "Barbearia Central", segment: "Barbearia", city: "Bauru", state: "SP", website: null, instagram: "@barbeariacentral", whatsapp: "14999990000", qualification: "alta" });
+    expect(task).toMatchObject({ taskKind: "initial_contact", title: "Realizar primeiro contato", dueAt: new Date("2026-08-26T10:00:00.000Z") });
+    expect(message).toContain("Barbearia Central");
+    expect(message).toContain("Barbearia em Bauru/SP");
+    expect(message).toContain("fortalecer a presença digital");
+    expect(message).not.toContain("enviada");
+  });
+
+  it("avança a etapa somente após interações comerciais compatíveis", () => {
+    expect(automatedStageForInteraction("novo", "primeiro_contato")).toBe("contato_inicial");
+    expect(automatedStageForInteraction("contato_inicial", "resposta")).toBe("interessado");
+    expect(automatedStageForInteraction("interessado", "reuniao")).toBe("qualificado");
+    expect(automatedStageForInteraction("qualificado", "proposta")).toBe("proposta_enviada");
+    expect(automatedStageForInteraction("novo", "observacao")).toBeNull();
   });
 
   it("deduplica importações Google por Place ID, telefone normalizado ou nome normalizado", () => {
