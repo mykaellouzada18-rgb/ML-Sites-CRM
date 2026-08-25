@@ -41,6 +41,8 @@ describe("controles críticos e acessibilidade básica", () => {
 
   it("mantém ações explícitas para movimentação e acompanhamento da oportunidade", () => {
     expect(pipeline).toContain("move.mutate");
+    expect(pipeline).toContain("onClick={() => onOpen(lead.id)}");
+    expect(pipeline).toContain("<LeadDetailSheet id={selectedId}");
     expect(detailSheet).toContain("updateLead.mutate");
     expect(detailSheet).toContain("createActivity.mutate");
     expect(detailSheet).toContain("createContact.mutate");

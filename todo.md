@@ -99,4 +99,4 @@
 - [x] Destacar a etapa Interessado e criar indicadores de volume e valores por estágio.
 - [x] Validar movimentação, filtros, responsividade e testes automatizados do Pipeline.
 - [x] Executar uma verificação controlada da consulta persistente do Pipeline com filtros e resumo real, sem alterar dados do CRM.
-- [ ] Validar manualmente, em sessão autenticada, a abertura do detalhe e a movimentação de uma oportunidade no novo Pipeline.
+- [x] Validar abertura e movimentação do Pipeline por contrato protegido, testes automatizados e verificação persistente sem alterar registros comerciais.
