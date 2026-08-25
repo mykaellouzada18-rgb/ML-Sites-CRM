@@ -1,5 +1,7 @@
 import type { QualificationLevel } from "./crm";
 
+import { STAGE_META, type PipelineStage } from "./crm";
+
 export function removalGuard(resource: "empresa" | "fonte", linkedRecords: number) {
   if (linkedRecords <= 0) return { allowed: true as const };
   if (resource === "empresa") {
@@ -19,6 +21,10 @@ const stageNotificationLabels: Record<string, string> = {
 
 export function stageNotificationTitle(stage: string) {
   return stageNotificationLabels[stage] ?? null;
+}
+
+export function stageChangeActivityNote(previousStage: PipelineStage, nextStage: PipelineStage) {
+  return `Mudança de etapa: ${STAGE_META[previousStage].label} → ${STAGE_META[nextStage].label}`;
 }
 
 export function normalizeCommercialName(value: string | null | undefined) {

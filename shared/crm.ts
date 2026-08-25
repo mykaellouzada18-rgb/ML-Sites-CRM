@@ -56,17 +56,21 @@ export const ACTIVITY_TYPE_LABELS: Record<ActivityType, string> = {
   nota: "Observação",
 };
 
-export const ACTIVITY_CHANNELS = ["whatsapp", "instagram", "telefone", "email", "google", "outro"] as const;
+export const ACTIVITY_CHANNELS = ["whatsapp", "instagram", "telefone", "email", "site", "google_maps", "manual", "automacao", "google", "outro"] as const;
 export type ActivityChannel = (typeof ACTIVITY_CHANNELS)[number];
 export const ACTIVITY_CHANNEL_LABELS: Record<ActivityChannel, string> = {
-  whatsapp: "WhatsApp", instagram: "Instagram", telefone: "Telefone", email: "E-mail", google: "Google", outro: "Outro",
+  whatsapp: "WhatsApp", instagram: "Instagram", telefone: "Telefone", email: "E-mail", site: "Site", google_maps: "Google Maps", manual: "Manual", automacao: "Automação", google: "Google", outro: "Outro",
 };
 
-export const INTERACTION_TYPES = ["primeiro_contato", "resposta", "qualificacao", "negociacao", "proposta", "outro"] as const;
+export const INTERACTION_TYPES = ["primeiro_contato", "mensagem", "resposta", "ligacao", "reuniao", "proposta_enviada", "follow_up", "observacao", "qualificacao", "mudanca_etapa", "negociacao", "proposta", "outro"] as const;
 export type InteractionType = (typeof INTERACTION_TYPES)[number];
 export const INTERACTION_TYPE_LABELS: Record<InteractionType, string> = {
-  primeiro_contato: "Primeiro contato", resposta: "Resposta", qualificacao: "Qualificação", negociacao: "Negociação", proposta: "Proposta", outro: "Outro",
+  primeiro_contato: "Primeiro contato", mensagem: "Mensagem", resposta: "Resposta recebida", ligacao: "Ligação", reuniao: "Reunião", proposta_enviada: "Proposta enviada", follow_up: "Follow-up", observacao: "Observação", qualificacao: "Qualificação", mudanca_etapa: "Mudança de etapa", negociacao: "Negociação", proposta: "Proposta", outro: "Outro",
 };
+
+export const ACTIVITY_ORIGINS = ["manual", "automacao"] as const;
+export type ActivityOrigin = (typeof ACTIVITY_ORIGINS)[number];
+export const ACTIVITY_ORIGIN_LABELS: Record<ActivityOrigin, string> = { manual: "Manual", automacao: "Automação" };
 
 export const INTEREST_LEVELS = ["baixo", "medio", "alto", "muito_alto"] as const;
 export type InterestLevel = (typeof INTEREST_LEVELS)[number];

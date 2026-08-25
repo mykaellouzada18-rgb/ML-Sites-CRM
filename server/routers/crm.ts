@@ -1,7 +1,7 @@
 import { parse as parseCookie } from "cookie";
 import { z } from "zod";
 import { COOKIE_NAME } from "../../shared/const";
-import { ACTIVITY_CHANNELS, ACTIVITY_TYPES, INTERACTION_TYPES, INTEREST_LEVELS, LEAD_SORT_OPTIONS, PIPELINE_STAGES, QUALIFICATION_LEVELS } from "../../shared/crm";
+import { ACTIVITY_CHANNELS, ACTIVITY_ORIGINS, ACTIVITY_TYPES, INTERACTION_TYPES, INTEREST_LEVELS, LEAD_SORT_OPTIONS, PIPELINE_STAGES, QUALIFICATION_LEVELS } from "../../shared/crm";
 import { PROSPECTING_CHANNELS } from "../../shared/prospecting";
 import * as db from "../db";
 import { createHeartbeatJob, updateHeartbeatJob } from "../_core/heartbeat";
@@ -46,7 +46,7 @@ export const crmRouter = router({
       nextFollowUpAt: nullableDate, nextFollowUpNote: z.string().max(2000).nullable().optional(), lastContactAt: nullableDate,
     })).mutation(async ({ ctx, input }) => {
       const { id, ...update } = input;
-      await db.updateLead(ctx.user.id, id, update);
+      await db.updateLead(ctx.user.id, id, update, ctx.user.name);
       return { success: true };
     }),
     delete: protectedProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ ctx, input }) => { await db.deleteLead(ctx.user.id, input.id); return { success: true }; }),
@@ -54,7 +54,7 @@ export const crmRouter = router({
   pipeline: router({
     list: protectedProcedure.input(pipelineFiltersSchema.optional()).query(({ ctx, input }) => db.getPipeline(ctx.user.id, input)),
     move: protectedProcedure.input(z.object({ id: z.number().int().positive(), stage: stageSchema })).mutation(async ({ ctx, input }) => {
-      await db.moveOpportunity(ctx.user.id, input.id, input.stage);
+      await db.moveOpportunity(ctx.user.id, input.id, input.stage, ctx.user.name);
       return { success: true };
     }),
     delete: protectedProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ ctx, input }) => { await db.deleteLead(ctx.user.id, input.id); return { success: true }; }),
@@ -92,10 +92,14 @@ export const crmRouter = router({
     import: protectedProcedure.input(z.object({ resultIds: z.array(z.number().int().positive()).min(1) })).mutation(({ ctx, input }) => db.importProspectingResults(ctx.user.id, input.resultIds)),
   }),
   activities: router({
+    list: protectedProcedure.input(z.object({
+      query: z.string().max(255).optional(), companyId: z.number().int().positive().optional(), interactionType: z.enum(INTERACTION_TYPES).optional(), channel: z.enum(ACTIVITY_CHANNELS).optional(),
+      fromDate: z.coerce.date().optional(), toDate: z.coerce.date().optional(), responsibleName: z.string().max(255).optional(),
+    }).optional()).query(({ ctx, input }) => db.listActivities(ctx.user.id, input)),
     create: protectedProcedure.input(z.object({
-      opportunityId: z.number().int().positive(), companyId: z.number().int().positive(), type: z.enum(ACTIVITY_TYPES).optional(), channel: z.enum(ACTIVITY_CHANNELS), interactionType: z.enum(INTERACTION_TYPES), note: z.string().min(1).max(5000), outcome: z.string().max(255).optional(), occurredAt: z.coerce.date().optional(),
+      opportunityId: z.number().int().positive(), companyId: z.number().int().positive(), type: z.enum(ACTIVITY_TYPES).optional(), channel: z.enum(ACTIVITY_CHANNELS), interactionType: z.enum(INTERACTION_TYPES), note: z.string().min(1).max(5000), outcome: z.string().max(255).optional(), occurredAt: z.coerce.date().optional(), origin: z.enum(ACTIVITY_ORIGINS).optional(),
     })).mutation(async ({ ctx, input }) => {
-      await db.createActivity(ctx.user.id, input);
+      await db.createActivity(ctx.user.id, { ...input, responsibleName: ctx.user.name });
       return { success: true };
     }),
   }),

@@ -8,7 +8,7 @@ import { formatCurrency, formatDate, relativeFollowUp } from "@/lib/crm-format";
 import { trpc } from "@/lib/trpc";
 import { LEAD_SORT_LABELS, LEAD_SORT_OPTIONS, PIPELINE_STAGES, QUALIFICATION_LEVEL_META, QUALIFICATION_LEVELS, STAGE_META, type LeadSortOption, type QualificationLevel } from "@shared/crm";
 import { Search, SlidersHorizontal, UsersRound } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type QualificationSummary = { score: number; classification: QualificationLevel };
 
@@ -25,7 +25,14 @@ export default function Leads() {
   const [sourceId, setSourceId] = useState("all");
   const [qualification, setQualification] = useState("all");
   const [sortBy, setSortBy] = useState<LeadSortOption>("most_recent");
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(() => {
+    const opportunityId = Number(new URLSearchParams(window.location.search).get("opportunity"));
+    return Number.isInteger(opportunityId) && opportunityId > 0 ? opportunityId : null;
+  });
+  useEffect(() => {
+    const opportunityId = Number(new URLSearchParams(window.location.search).get("opportunity"));
+    if (Number.isInteger(opportunityId) && opportunityId > 0) setSelectedId(opportunityId);
+  }, []);
   const filters = useMemo(() => ({ query: query || undefined, stage: stage === "all" ? undefined : stage as typeof PIPELINE_STAGES[number], sourceId: sourceId === "all" ? undefined : Number(sourceId), qualification: qualification === "all" ? undefined : qualification as QualificationLevel, sortBy }), [query, stage, sourceId, qualification, sortBy]);
   const { data: leads = [], isLoading } = trpc.crm.leads.list.useQuery(filters);
   const { data: sources = [] } = trpc.crm.sources.list.useQuery();

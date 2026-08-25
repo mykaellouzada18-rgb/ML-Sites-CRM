@@ -141,6 +141,9 @@ export const activities = mysqlTable("activities", {
   interactionType: mysqlEnum("interactionType", INTERACTION_TYPES).notNull().default("outro"),
   note: text("note").notNull(),
   outcome: varchar("outcome", { length: 255 }),
+  stageAtInteraction: mysqlEnum("stageAtInteraction", PIPELINE_STAGES),
+  origin: mysqlEnum("origin", ["manual", "automacao"]).notNull().default("manual"),
+  responsibleName: varchar("responsibleName", { length: 255 }),
   occurredAt: timestamp("occurredAt").defaultNow().notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [index("activities_owner_idx").on(table.ownerId), index("activities_opportunity_idx").on(table.opportunityId)]);

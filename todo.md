@@ -100,3 +100,8 @@
 - [x] Validar movimentação, filtros, responsividade e testes automatizados do Pipeline.
 - [x] Executar uma verificação controlada da consulta persistente do Pipeline com filtros e resumo real, sem alterar dados do CRM.
 - [x] Validar abertura e movimentação do Pipeline por contrato protegido, testes automatizados e verificação persistente sem alterar registros comerciais.
+- [x] Mapear atividades, interações, próximos contatos e campos reutilizáveis da estrutura comercial atual.
+- [x] Registrar contexto de etapa e responsável em atividades, incluindo mudança interna de etapa sem automações externas.
+- [x] Aprimorar o formulário e a timeline cronológica de interações na ficha da oportunidade.
+- [x] Construir visão geral de Atividades com busca e filtros por empresa, tipo, canal, data e responsável.
+- [x] Validar históricos, filtros, próximos contatos, responsividade e salvar a atualização.

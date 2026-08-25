@@ -8,6 +8,7 @@ const db = vi.hoisted(() => ({
   updateLead: vi.fn(async () => undefined),
   moveOpportunity: vi.fn(async () => undefined),
   createActivity: vi.fn(async () => undefined),
+  listActivities: vi.fn(async () => []),
   runProspectingSearch: vi.fn(async () => ({ id: 81, results: [] })),
   importProspectingResults: vi.fn(async () => ({ imported: 2, skipped: 1 })),
 }));
@@ -34,9 +35,9 @@ describe("fluxos comerciais do roteador CRM", () => {
     await expect(caller.activities.create({ opportunityId: 20, companyId: 10, type: "ligacao", channel: "telefone", interactionType: "proposta", note: "Proposta explicada ao decisor", outcome: "Retorno amanhã" })).resolves.toEqual({ success: true });
 
     expect(db.createLead).toHaveBeenCalledWith(7, expect.objectContaining({ companyName: "Empresa de Teste", sourceId: 4, potentialValue: 4500, whatsapp: "11999999999", instagram: "@empresa_teste", website: "empresa.teste" }));
-    expect(db.updateLead).toHaveBeenCalledWith(7, 20, expect.objectContaining({ stage: "qualificado", proposalValue: 4000, nextFollowUpNote: "Retomar proposta com o decisor" }));
-    expect(db.moveOpportunity).toHaveBeenCalledWith(7, 20, "proposta_enviada");
-    expect(db.createActivity).toHaveBeenCalledWith(7, expect.objectContaining({ opportunityId: 20, companyId: 10, type: "ligacao", channel: "telefone", interactionType: "proposta" }));
+    expect(db.updateLead).toHaveBeenCalledWith(7, 20, expect.objectContaining({ stage: "qualificado", proposalValue: 4000, nextFollowUpNote: "Retomar proposta com o decisor" }), "CRM Test");
+    expect(db.moveOpportunity).toHaveBeenCalledWith(7, 20, "proposta_enviada", "CRM Test");
+    expect(db.createActivity).toHaveBeenCalledWith(7, expect.objectContaining({ opportunityId: 20, companyId: 10, type: "ligacao", channel: "telefone", interactionType: "proposta", responsibleName: "CRM Test" }));
   });
 
   it("encaminha pesquisa demonstrativa e importação selecionada para a camada persistente", async () => {
@@ -57,5 +58,11 @@ describe("fluxos comerciais do roteador CRM", () => {
     const caller = crmRouter.createCaller(createContext());
     await expect(caller.pipeline.list({ stage: "interessado", sourceId: 4, city: "Bauru", segment: "clínica", qualification: "alta", minPotential: 1000, maxPotential: 5000 })).resolves.toMatchObject({ leads: [], summary: { totalOpportunities: 0 } });
     expect(db.getPipeline).toHaveBeenCalledWith(7, { stage: "interessado", sourceId: 4, city: "Bauru", segment: "clínica", qualification: "alta", minPotential: 1000, maxPotential: 5000 });
+  });
+
+  it("encaminha filtros de histórico para a consulta cronológica de atividades", async () => {
+    const caller = crmRouter.createCaller(createContext());
+    await expect(caller.activities.list({ query: "Studio", companyId: 10, interactionType: "primeiro_contato", channel: "instagram", responsibleName: "CRM", fromDate: new Date("2026-08-01"), toDate: new Date("2026-08-31") })).resolves.toEqual([]);
+    expect(db.listActivities).toHaveBeenCalledWith(7, expect.objectContaining({ query: "Studio", companyId: 10, interactionType: "primeiro_contato", channel: "instagram", responsibleName: "CRM" }));
   });
 });

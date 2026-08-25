@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PIPELINE_STAGES, STAGE_META, openPipelineStages } from "../shared/crm";
-import { calculateOpportunityQualification, decideProspectingImport, findImportedCompanyDuplicate, mapProspectingResultForCompany, removalGuard, stageNotificationTitle } from "../shared/crm-rules";
+import { calculateOpportunityQualification, decideProspectingImport, findImportedCompanyDuplicate, mapProspectingResultForCompany, removalGuard, stageChangeActivityNote, stageNotificationTitle } from "../shared/crm-rules";
 import { buildFollowUpNotifications, calculateCommercialMetrics, calculatePipelineSummary } from "../shared/crm-metrics";
 
 describe("domínio do pipeline comercial", () => {
@@ -27,6 +27,7 @@ describe("domínio do pipeline comercial", () => {
     expect(stageNotificationTitle("proposta_enviada")).toBe("Proposta enviada");
     expect(stageNotificationTitle("ganho")).toBe("Lead ganho");
     expect(stageNotificationTitle("novo")).toBeNull();
+    expect(stageChangeActivityNote("novo", "contato_inicial")).toBe("Mudança de etapa: Novo → Contato inicial");
   });
 
   it("calcula valores, conversão e composição do pipeline com consistência", () => {

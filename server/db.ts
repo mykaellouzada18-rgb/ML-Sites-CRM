@@ -13,9 +13,9 @@ import {
   prospectingSources,
   users,
 } from "../drizzle/schema";
-import { PIPELINE_STAGES, SOURCE_LABELS, type LeadSortOption, type PipelineStage, type QualificationLevel } from "../shared/crm";
+import { PIPELINE_STAGES, SOURCE_LABELS, STAGE_META, type LeadSortOption, type PipelineStage, type QualificationLevel } from "../shared/crm";
 import { createDemoProspectingResults, PROSPECTING_CHANNEL_LABELS, type ProspectingChannel } from "../shared/prospecting";
-import { calculateOpportunityQualification, decideProspectingImport, removalGuard, stageNotificationTitle } from "../shared/crm-rules";
+import { calculateOpportunityQualification, decideProspectingImport, removalGuard, stageChangeActivityNote, stageNotificationTitle } from "../shared/crm-rules";
 import { buildFollowUpNotifications, calculateCommercialMetrics, calculatePipelineSummary } from "../shared/crm-metrics";
 import { searchGooglePlaces } from "./integrations/googlePlaces";
 import { ENV } from "./_core/env";
@@ -178,7 +178,7 @@ export async function getDashboard(ownerId: number) {
     id: opportunities.id, title: opportunities.title, stage: opportunities.stage, nextFollowUpAt: opportunities.nextFollowUpAt,
     companyName: companies.name, potentialValue: opportunities.potentialValue,
   }).from(opportunities).innerJoin(companies, eq(opportunities.companyId, companies.id))
-    .where(and(eq(opportunities.ownerId, ownerId), inArray(opportunities.stage, ["novo", "contato_inicial", "aguardando_resposta", "interessado", "qualificado", "negociacao", "proposta_enviada"])))
+    .where(and(eq(opportunities.ownerId, ownerId), inArray(opportunities.stage, ["novo", "contato_inicial", "aguardando_resposta", "interessado", "qualificado", "negociacao", "proposta_enviada"]), sql`${opportunities.nextFollowUpAt} is not null`))
     .orderBy(opportunities.nextFollowUpAt).limit(8);
   const unread = await db.select({ count: sql<number>`count(*)` }).from(notifications).where(and(eq(notifications.ownerId, ownerId), sql`${notifications.readAt} is null`));
   return {
@@ -291,7 +291,7 @@ export async function updateLead(ownerId: number, opportunityId: number, input: 
   stage?: PipelineStage; potentialValue?: number; proposalValue?: number | null; closedValue?: number | null; paymentMethod?: string | null; financialStatus?: string | null;
   interestLevel?: typeof opportunities.interestLevel.enumValues[number] | null; needsWebsite?: boolean | null; needsScheduling?: boolean | null; needsPaidMedia?: boolean | null;
   budget?: number | null; qualificationNotes?: string | null; lossReason?: string | null; nextFollowUpAt?: Date | null; nextFollowUpNote?: string | null; lastContactAt?: Date | null;
-}) {
+}, responsibleName?: string | null) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
   const previous = input.stage ? await getOpportunityForNotification(ownerId, opportunityId) : null;
@@ -303,7 +303,10 @@ export async function updateLead(ownerId: number, opportunityId: number, input: 
     budget: input.budget === undefined ? undefined : money(input.budget),
   };
   await db.update(opportunities).set(update).where(and(eq(opportunities.id, opportunityId), eq(opportunities.ownerId, ownerId)));
-  if (input.stage && previous && previous.stage !== input.stage) await createStageNotification(ownerId, previous, input.stage);
+  if (input.stage && previous && previous.stage !== input.stage) {
+    await createStageNotification(ownerId, previous, input.stage);
+    await createStageActivity(ownerId, previous, input.stage, responsibleName);
+  }
 }
 
 export async function deleteLead(ownerId: number, opportunityId: number) {
@@ -434,19 +437,22 @@ export async function deleteSource(ownerId: number, sourceId: number) {
   await db.delete(prospectingSources).where(and(eq(prospectingSources.ownerId, ownerId), eq(prospectingSources.id, sourceId)));
 }
 
-export async function moveOpportunity(ownerId: number, opportunityId: number, stage: PipelineStage) {
+export async function moveOpportunity(ownerId: number, opportunityId: number, stage: PipelineStage, responsibleName?: string | null) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
   const previous = await getOpportunityForNotification(ownerId, opportunityId);
   if (!previous) throw new Error("Oportunidade não encontrada");
   await db.update(opportunities).set({ stage }).where(and(eq(opportunities.id, opportunityId), eq(opportunities.ownerId, ownerId)));
-  if (previous.stage !== stage) await createStageNotification(ownerId, previous, stage);
+  if (previous.stage !== stage) {
+    await createStageNotification(ownerId, previous, stage);
+    await createStageActivity(ownerId, previous, stage, responsibleName);
+  }
 }
 
 async function getOpportunityForNotification(ownerId: number, opportunityId: number) {
   const db = await getDb();
   if (!db) return null;
-  return (await db.select({ id: opportunities.id, stage: opportunities.stage, title: opportunities.title, companyName: companies.name })
+  return (await db.select({ id: opportunities.id, companyId: opportunities.companyId, stage: opportunities.stage, title: opportunities.title, companyName: companies.name })
     .from(opportunities).innerJoin(companies, eq(opportunities.companyId, companies.id))
     .where(and(eq(opportunities.ownerId, ownerId), eq(opportunities.id, opportunityId))).limit(1))[0] ?? null;
 }
@@ -459,11 +465,42 @@ async function createStageNotification(ownerId: number, opportunity: NonNullable
   await db.insert(notifications).values({ ownerId, opportunityId: opportunity.id, kind: "stage_change", title, body: `${opportunity.companyName}: ${opportunity.title}` });
 }
 
-export async function createActivity(ownerId: number, input: { opportunityId: number; companyId: number; type?: typeof activities.type.enumValues[number]; channel: typeof activities.channel.enumValues[number]; interactionType: typeof activities.interactionType.enumValues[number]; note: string; outcome?: string; occurredAt?: Date }) {
+async function createStageActivity(ownerId: number, opportunity: NonNullable<Awaited<ReturnType<typeof getOpportunityForNotification>>>, stage: PipelineStage, responsibleName?: string | null) {
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(activities).values({
+    ownerId, companyId: opportunity.companyId, opportunityId: opportunity.id, type: "nota", channel: "manual", interactionType: "mudanca_etapa",
+    note: stageChangeActivityNote(opportunity.stage, stage), outcome: null, stageAtInteraction: stage, origin: "manual", responsibleName: responsibleName ?? null,
+  });
+}
+
+export async function createActivity(ownerId: number, input: { opportunityId: number; companyId: number; type?: typeof activities.type.enumValues[number]; channel: typeof activities.channel.enumValues[number]; interactionType: typeof activities.interactionType.enumValues[number]; note: string; outcome?: string; occurredAt?: Date; stageAtInteraction?: PipelineStage; origin?: "manual" | "automacao"; responsibleName?: string | null }) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
-  await db.insert(activities).values({ ownerId, ...input, type: input.type ?? "nota", outcome: input.outcome ?? null, occurredAt: input.occurredAt ?? new Date() });
-  await db.update(opportunities).set({ lastContactAt: input.occurredAt ?? new Date() }).where(and(eq(opportunities.id, input.opportunityId), eq(opportunities.ownerId, ownerId)));
+  const opportunity = (await db.select({ companyId: opportunities.companyId, stage: opportunities.stage }).from(opportunities).where(and(eq(opportunities.id, input.opportunityId), eq(opportunities.ownerId, ownerId))).limit(1))[0];
+  if (!opportunity || opportunity.companyId !== input.companyId) throw new Error("Oportunidade não encontrada para esta empresa.");
+  await db.insert(activities).values({ ownerId, ...input, type: input.type ?? "nota", outcome: input.outcome ?? null, stageAtInteraction: input.stageAtInteraction ?? opportunity.stage, origin: input.origin ?? "manual", responsibleName: input.responsibleName ?? null, occurredAt: input.occurredAt ?? new Date() });
+  if (input.interactionType !== "mudanca_etapa") await db.update(opportunities).set({ lastContactAt: input.occurredAt ?? new Date() }).where(and(eq(opportunities.id, input.opportunityId), eq(opportunities.ownerId, ownerId)));
+}
+
+export type ActivityFilters = { query?: string; companyId?: number; interactionType?: typeof activities.interactionType.enumValues[number]; channel?: typeof activities.channel.enumValues[number]; fromDate?: Date; toDate?: Date; responsibleName?: string };
+
+export async function listActivities(ownerId: number, filters: ActivityFilters = {}) {
+  const db = await getDb();
+  if (!db) return [];
+  const conditions = [eq(activities.ownerId, ownerId)];
+  if (filters.companyId) conditions.push(eq(activities.companyId, filters.companyId));
+  if (filters.interactionType) conditions.push(eq(activities.interactionType, filters.interactionType));
+  if (filters.channel) conditions.push(eq(activities.channel, filters.channel));
+  if (filters.fromDate) conditions.push(gte(activities.occurredAt, filters.fromDate));
+  if (filters.toDate) conditions.push(lte(activities.occurredAt, filters.toDate));
+  if (filters.query) conditions.push(like(companies.name, `%${filters.query}%`));
+  if (filters.responsibleName) conditions.push(like(activities.responsibleName, `%${filters.responsibleName}%`));
+  return db.select({
+    id: activities.id, companyId: activities.companyId, opportunityId: activities.opportunityId, type: activities.type, channel: activities.channel, interactionType: activities.interactionType,
+    note: activities.note, outcome: activities.outcome, occurredAt: activities.occurredAt, stageAtInteraction: activities.stageAtInteraction, origin: activities.origin, responsibleName: activities.responsibleName,
+    companyName: companies.name, segment: companies.segment, opportunityTitle: opportunities.title,
+  }).from(activities).innerJoin(companies, eq(activities.companyId, companies.id)).leftJoin(opportunities, eq(activities.opportunityId, opportunities.id)).where(and(...conditions)).orderBy(desc(activities.occurredAt));
 }
 
 export async function listNotifications(ownerId: number) {

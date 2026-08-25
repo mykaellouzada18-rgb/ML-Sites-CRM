@@ -1,0 +1,5 @@
+ALTER TABLE `activities` MODIFY COLUMN `channel` enum('whatsapp','instagram','telefone','email','site','google_maps','manual','automacao','google','outro') NOT NULL DEFAULT 'outro';--> statement-breakpoint
+ALTER TABLE `activities` MODIFY COLUMN `interactionType` enum('primeiro_contato','mensagem','resposta','ligacao','reuniao','proposta_enviada','follow_up','observacao','qualificacao','mudanca_etapa','negociacao','proposta','outro') NOT NULL DEFAULT 'outro';--> statement-breakpoint
+ALTER TABLE `activities` ADD `stageAtInteraction` enum('novo','contato_inicial','aguardando_resposta','interessado','qualificado','negociacao','proposta_enviada','ganho','perdido');--> statement-breakpoint
+ALTER TABLE `activities` ADD `origin` enum('manual','automacao') DEFAULT 'manual' NOT NULL;--> statement-breakpoint
+ALTER TABLE `activities` ADD `responsibleName` varchar(255);

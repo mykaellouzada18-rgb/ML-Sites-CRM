@@ -79,4 +79,10 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(prospecting).toContain("Adicionar selecionadas ao CRM");
     expect(prospecting).toContain("Priorizar empresas sem site");
   });
+
+  it("mantém histórico cronológico, formulário de interação e filtros comerciais de atividades", () => {
+    const activities = source("client/src/pages/Activities.tsx");
+    ["Histórico cronológico", "Filtros do histórico", "Próximas ações", "Responsável", "Mais recentes primeiro"].forEach(label => expect(activities).toContain(label));
+    ["Próxima ação", "Responsável:", "Registrar interação", "Descrição", "ACTIVITY_ORIGIN_LABELS"].forEach(label => expect(detailSheet).toContain(label));
+  });
 });
