@@ -60,7 +60,23 @@
 - [x] Implementar a importação individual e em lote de empresas com prevenção de duplicidade por nome ou telefone.
 - [x] Preencher os dados de empresa e oportunidade com a origem selecionada no momento da importação.
 - [x] Testar a Central de Prospecção em desktop e mobile sem alterar as páginas existentes do CRM.
-- [ ] Salvar e entregar a Central de Prospecção.
+- [x] Salvar e entregar a Central de Prospecção.
 - [x] Adicionar testes de contrato para pesquisa demonstrativa e importação deduplicada da Central de Prospecção.
 - [x] Garantir um estado de carregamento mínimo e visível antes dos resultados demonstrativos da busca.
 - [x] Validar visualmente as páginas existentes do CRM após a inclusão da Central de Prospecção.
+- [x] Mapear banco de dados, modelos, backend, autenticação, ambiente e arquivos responsáveis pelas telas do CRM.
+- [x] Analisar os fluxos de Empresas, Prospecção e importação deduplicada sem modificar funcionalidades.
+- [x] Elaborar relatório técnico para orientar a futura integração com Google Maps/Google Places sem duplicar estruturas.
+- [x] Revisar a arquitetura atual e a documentação oficial da Google Places API (New) para definir campos, custo e chamada mínima.
+- [x] Configurar uma credencial `GOOGLE_MAPS_API_KEY` exclusiva do servidor, sem exposição ao frontend.
+- [x] Criar adaptador server-side da Google Places API (New) para a fonte Google Maps, com paginação, timeout e tratamento de campos ausentes.
+- [x] Persistir identificador externo, endereço e demais metadados reais sem criar estruturas paralelas de importação.
+- [x] Substituir apenas a fonte Google Maps da busca demonstrativa por dados reais, mantendo as demais fontes inalteradas.
+- [x] Ordenar resultados Google Maps sem website quando a prioridade estiver ativa e mostrar dados ausentes como Não informado.
+- [x] Reforçar a deduplicação de importação com identificador Google Places, nome e telefone normalizado.
+- [x] Cobrir o adaptador e a importação real com testes, mantendo a chave fora de logs e da interface.
+- [x] Validar a busca Google Maps e a importação de empresas reais em desktop e mobile sem alterar o visual atual.
+- [x] Eliminar o erro de runtime atual e confirmar a inicialização limpa da Central de Prospecção.
+- [x] Extrair e testar a decisão completa de importação Google Places, incluindo metadados e bloqueio de reimportação.
+- [x] Adicionar verificação automatizada de que a chave Google não é exposta ao frontend nem serializada em respostas comerciais.
+- [x] Salvar e entregar a integração Google Maps segura.

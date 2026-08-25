@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PIPELINE_STAGES, STAGE_META, openPipelineStages } from "../shared/crm";
-import { removalGuard, stageNotificationTitle } from "../shared/crm-rules";
+import { decideProspectingImport, findImportedCompanyDuplicate, mapProspectingResultForCompany, removalGuard, stageNotificationTitle } from "../shared/crm-rules";
 import { buildFollowUpNotifications, calculateCommercialMetrics } from "../shared/crm-metrics";
 
 describe("domínio do pipeline comercial", () => {
@@ -51,5 +51,27 @@ describe("domínio do pipeline comercial", () => {
       { id: 3, nextFollowUpAt: null },
     ], new Set(["2-follow_up_due"]), now);
     expect(result).toEqual([{ opportunityId: 1, kind: "follow_up_overdue" }]);
+  });
+
+  it("deduplica importações Google por Place ID, telefone normalizado ou nome normalizado", () => {
+    const existing = [{ id: 1, name: "Salão São José", phone: "+55 (17) 99999-0000", googlePlaceId: "ChIJ-place" }];
+    expect(findImportedCompanyDuplicate({ name: "Outro salão", providerPlaceId: "ChIJ-place" }, existing)?.id).toBe(1);
+    expect(findImportedCompanyDuplicate({ name: "Outro salão", phone: "17 99999-0000" }, existing)?.id).toBe(1);
+    expect(findImportedCompanyDuplicate({ name: "Salao Sao Jose" }, existing)?.id).toBe(1);
+  });
+
+  it("preserva endereço e identificador Google Places quando o resultado real é importado", () => {
+    expect(mapProspectingResultForCompany({ provider: "google_places", providerPlaceId: "ChIJ-real", address: "Rua Exemplo, 123" })).toEqual({
+      address: "Rua Exemplo, 123",
+      googlePlaceId: "ChIJ-real",
+      notes: "Importado da Central de Prospecção via Google Maps.",
+    });
+  });
+
+  it("decide a importação Google completa, incluindo criação e bloqueio de reimportação", () => {
+    const realResult = { name: "Empresa Google", phone: "(17) 99999-0000", provider: "google_places", providerPlaceId: "ChIJ-real", address: "Rua Exemplo, 123", importedCompanyId: null };
+    expect(decideProspectingImport(realResult, [])).toMatchObject({ action: "create", metadata: { googlePlaceId: "ChIJ-real", address: "Rua Exemplo, 123" } });
+    expect(decideProspectingImport({ ...realResult, importedCompanyId: 99 }, [])).toEqual({ action: "skip", reason: "already_imported", companyId: 99 });
+    expect(decideProspectingImport(realResult, [{ id: 7, name: "Outra", googlePlaceId: "ChIJ-real" }])).toEqual({ action: "skip", reason: "duplicate", companyId: 7 });
   });
 });

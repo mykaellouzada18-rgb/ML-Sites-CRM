@@ -47,6 +47,7 @@ export const prospectingResults = mysqlTable("prospectingResults", {
   searchId: int("searchId").notNull().references(() => prospectingSearches.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 255 }).notNull(),
   segment: varchar("segment", { length: 160 }),
+  address: varchar("address", { length: 500 }),
   city: varchar("city", { length: 120 }),
   state: varchar("state", { length: 2 }),
   phone: varchar("phone", { length: 32 }),
@@ -57,18 +58,21 @@ export const prospectingResults = mysqlTable("prospectingResults", {
   linkedinUrl: varchar("linkedinUrl", { length: 500 }),
   sourceKey: varchar("sourceKey", { length: 80 }).notNull(),
   sourceLabel: varchar("sourceLabel", { length: 160 }).notNull(),
+  provider: varchar("provider", { length: 40 }).notNull().default("demo"),
+  providerPlaceId: varchar("providerPlaceId", { length: 255 }),
   opportunity: varchar("opportunity", { length: 20 }).notNull().default("media"),
   notes: text("notes"),
   importedCompanyId: int("importedCompanyId").references(() => companies.id, { onDelete: "set null" }),
   importedAt: timestamp("importedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
-}, table => [index("results_search_idx").on(table.searchId), index("results_imported_idx").on(table.importedCompanyId)]);
+}, table => [index("results_search_idx").on(table.searchId), index("results_imported_idx").on(table.importedCompanyId), index("results_provider_place_idx").on(table.provider, table.providerPlaceId)]);
 
 export const companies = mysqlTable("companies", {
   id: int("id").autoincrement().primaryKey(),
   ownerId: int("ownerId").notNull().references(() => users.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 255 }).notNull(),
   segment: varchar("segment", { length: 160 }),
+  address: varchar("address", { length: 500 }),
   city: varchar("city", { length: 120 }),
   state: varchar("state", { length: 2 }),
   phone: varchar("phone", { length: 32 }),
@@ -76,12 +80,13 @@ export const companies = mysqlTable("companies", {
   instagram: varchar("instagram", { length: 255 }),
   website: varchar("website", { length: 500 }),
   googleMapsUrl: varchar("googleMapsUrl", { length: 500 }),
+  googlePlaceId: varchar("googlePlaceId", { length: 255 }),
   linkedinUrl: varchar("linkedinUrl", { length: 500 }),
   sourceId: int("sourceId").references(() => prospectingSources.id, { onDelete: "set null" }),
   notes: text("notes"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-}, table => [index("companies_owner_idx").on(table.ownerId), index("companies_source_rel_idx").on(table.sourceId)]);
+}, table => [index("companies_owner_idx").on(table.ownerId), index("companies_source_rel_idx").on(table.sourceId), uniqueIndex("companies_owner_google_place_idx").on(table.ownerId, table.googlePlaceId)]);
 
 export const contacts = mysqlTable("contacts", {
   id: int("id").autoincrement().primaryKey(),
