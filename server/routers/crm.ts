@@ -1,7 +1,7 @@
 import { parse as parseCookie } from "cookie";
 import { z } from "zod";
 import { COOKIE_NAME } from "../../shared/const";
-import { ACTIVITY_TYPES, INTEREST_LEVELS, PIPELINE_STAGES } from "../../shared/crm";
+import { ACTIVITY_CHANNELS, ACTIVITY_TYPES, INTERACTION_TYPES, INTEREST_LEVELS, PIPELINE_STAGES } from "../../shared/crm";
 import * as db from "../db";
 import { createHeartbeatJob, updateHeartbeatJob } from "../_core/heartbeat";
 import { protectedProcedure, router } from "../_core/trpc";
@@ -33,9 +33,9 @@ export const crmRouter = router({
     update: protectedProcedure.input(z.object({
       id: z.number().int().positive(), stage: stageSchema.optional(), potentialValue: z.number().min(0).optional(), proposalValue: z.number().min(0).nullable().optional(),
       closedValue: z.number().min(0).nullable().optional(), paymentMethod: z.string().max(120).nullable().optional(), financialStatus: z.string().max(120).nullable().optional(),
-      interestLevel: interestSchema.nullable().optional(), needsWebsite: z.boolean().optional(), needsScheduling: z.boolean().optional(), needsPaidMedia: z.boolean().optional(),
+      interestLevel: interestSchema.nullable().optional(), needsWebsite: z.boolean().nullable().optional(), needsScheduling: z.boolean().nullable().optional(), needsPaidMedia: z.boolean().nullable().optional(),
       budget: z.number().min(0).nullable().optional(), qualificationNotes: z.string().max(5000).nullable().optional(), lossReason: z.string().max(5000).nullable().optional(),
-      nextFollowUpAt: nullableDate, lastContactAt: nullableDate,
+      nextFollowUpAt: nullableDate, nextFollowUpNote: z.string().max(2000).nullable().optional(), lastContactAt: nullableDate,
     })).mutation(async ({ ctx, input }) => {
       const { id, ...update } = input;
       await db.updateLead(ctx.user.id, id, update);
@@ -76,7 +76,7 @@ export const crmRouter = router({
   }),
   activities: router({
     create: protectedProcedure.input(z.object({
-      opportunityId: z.number().int().positive(), companyId: z.number().int().positive(), type: z.enum(ACTIVITY_TYPES), note: z.string().min(1).max(5000), outcome: z.string().max(255).optional(), occurredAt: z.coerce.date().optional(),
+      opportunityId: z.number().int().positive(), companyId: z.number().int().positive(), type: z.enum(ACTIVITY_TYPES).optional(), channel: z.enum(ACTIVITY_CHANNELS), interactionType: z.enum(INTERACTION_TYPES), note: z.string().min(1).max(5000), outcome: z.string().max(255).optional(), occurredAt: z.coerce.date().optional(),
     })).mutation(async ({ ctx, input }) => {
       await db.createActivity(ctx.user.id, input);
       return { success: true };

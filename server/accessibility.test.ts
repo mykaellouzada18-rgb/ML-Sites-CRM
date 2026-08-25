@@ -22,8 +22,8 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(newLeadDialog).toContain("Nome da empresa");
     expect(newLeadDialog).toContain("Fonte da prospecção");
     expect(newLeadDialog).toContain("createLead.mutate");
-    expect(detailSheet).toContain("Registrar atividade");
-    expect(detailSheet).toContain("Atualizar oportunidade");
+    expect(detailSheet).toContain("Registrar interação");
+    expect(detailSheet).toContain("Salvar comercial");
     expect(detailSheet).toContain("Adicionar contato");
   });
 
@@ -44,5 +44,14 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(detailSheet).toContain("updateLead.mutate");
     expect(detailSheet).toContain("createActivity.mutate");
     expect(detailSheet).toContain("createContact.mutate");
+  });
+
+  it("mantém no painel detalhado as seções e ações comerciais solicitadas", () => {
+    ["Contatos e presença digital", "Informações comerciais", "Qualificação do lead", "Histórico de interações", "Próximo contato", "Registrar interação"].forEach(label => expect(detailSheet).toContain(label));
+    expect(detailSheet).toContain("ACTIVITY_CHANNELS");
+    expect(detailSheet).toContain("INTERACTION_TYPES");
+    expect(detailSheet).toContain("nextFollowUpNote");
+    expect(detailSheet).toContain("Salvar próximo contato");
+    expect(detailSheet).toContain("updateLead.mutate({ id: lead.id, stage: next");
   });
 });

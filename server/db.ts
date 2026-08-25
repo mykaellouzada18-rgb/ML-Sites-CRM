@@ -120,7 +120,7 @@ export async function getLeadDetail(ownerId: number, opportunityId: number) {
     financialStatus: opportunities.financialStatus, interestLevel: opportunities.interestLevel, needsWebsite: opportunities.needsWebsite,
     needsScheduling: opportunities.needsScheduling, needsPaidMedia: opportunities.needsPaidMedia, budget: opportunities.budget,
     qualificationNotes: opportunities.qualificationNotes, lossReason: opportunities.lossReason, lastContactAt: opportunities.lastContactAt,
-    nextFollowUpAt: opportunities.nextFollowUpAt, createdAt: opportunities.createdAt, updatedAt: opportunities.updatedAt,
+    nextFollowUpAt: opportunities.nextFollowUpAt, nextFollowUpNote: opportunities.nextFollowUpNote, createdAt: opportunities.createdAt, updatedAt: opportunities.updatedAt,
     companyId: companies.id, companyName: companies.name, segment: companies.segment, city: companies.city, state: companies.state,
     phone: companies.phone, whatsapp: companies.whatsapp, instagram: companies.instagram, website: companies.website,
     googleMapsUrl: companies.googleMapsUrl, linkedinUrl: companies.linkedinUrl, sourceId: companies.sourceId, sourceName: prospectingSources.name, notes: companies.notes,
@@ -155,8 +155,8 @@ export async function createLead(ownerId: number, input: {
 
 export async function updateLead(ownerId: number, opportunityId: number, input: {
   stage?: PipelineStage; potentialValue?: number; proposalValue?: number | null; closedValue?: number | null; paymentMethod?: string | null; financialStatus?: string | null;
-  interestLevel?: typeof opportunities.interestLevel.enumValues[number] | null; needsWebsite?: boolean; needsScheduling?: boolean; needsPaidMedia?: boolean;
-  budget?: number | null; qualificationNotes?: string | null; lossReason?: string | null; nextFollowUpAt?: Date | null; lastContactAt?: Date | null;
+  interestLevel?: typeof opportunities.interestLevel.enumValues[number] | null; needsWebsite?: boolean | null; needsScheduling?: boolean | null; needsPaidMedia?: boolean | null;
+  budget?: number | null; qualificationNotes?: string | null; lossReason?: string | null; nextFollowUpAt?: Date | null; nextFollowUpNote?: string | null; lastContactAt?: Date | null;
 }) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
@@ -325,10 +325,10 @@ async function createStageNotification(ownerId: number, opportunity: NonNullable
   await db.insert(notifications).values({ ownerId, opportunityId: opportunity.id, kind: "stage_change", title, body: `${opportunity.companyName}: ${opportunity.title}` });
 }
 
-export async function createActivity(ownerId: number, input: { opportunityId: number; companyId: number; type: typeof activities.type.enumValues[number]; note: string; outcome?: string; occurredAt?: Date }) {
+export async function createActivity(ownerId: number, input: { opportunityId: number; companyId: number; type?: typeof activities.type.enumValues[number]; channel: typeof activities.channel.enumValues[number]; interactionType: typeof activities.interactionType.enumValues[number]; note: string; outcome?: string; occurredAt?: Date }) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
-  await db.insert(activities).values({ ownerId, ...input, outcome: input.outcome ?? null, occurredAt: input.occurredAt ?? new Date() });
+  await db.insert(activities).values({ ownerId, ...input, type: input.type ?? "nota", outcome: input.outcome ?? null, occurredAt: input.occurredAt ?? new Date() });
   await db.update(opportunities).set({ lastContactAt: input.occurredAt ?? new Date() }).where(and(eq(opportunities.id, input.opportunityId), eq(opportunities.ownerId, ownerId)));
 }
 

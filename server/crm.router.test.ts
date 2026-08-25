@@ -25,13 +25,13 @@ describe("fluxos comerciais do roteador CRM", () => {
     const caller = crmRouter.createCaller(createContext());
 
     await expect(caller.leads.create({ companyName: "Empresa de Teste", sourceId: 4, potentialValue: 4500, whatsapp: "11999999999", instagram: "@empresa_teste", website: "empresa.teste", googleMapsUrl: "https://maps.example/empresa", linkedinUrl: "https://linkedin.com/company/empresa" })).resolves.toEqual({ companyId: 10, opportunityId: 20 });
-    await expect(caller.leads.update({ id: 20, stage: "qualificado", proposalValue: 4000, nextFollowUpAt: new Date("2026-08-26") })).resolves.toEqual({ success: true });
+    await expect(caller.leads.update({ id: 20, stage: "qualificado", proposalValue: 4000, nextFollowUpAt: new Date("2026-08-26"), nextFollowUpNote: "Retomar proposta com o decisor" })).resolves.toEqual({ success: true });
     await expect(caller.pipeline.move({ id: 20, stage: "proposta_enviada" })).resolves.toEqual({ success: true });
-    await expect(caller.activities.create({ opportunityId: 20, companyId: 10, type: "ligacao", note: "Proposta explicada ao decisor", outcome: "Retorno amanhã" })).resolves.toEqual({ success: true });
+    await expect(caller.activities.create({ opportunityId: 20, companyId: 10, type: "ligacao", channel: "telefone", interactionType: "proposta", note: "Proposta explicada ao decisor", outcome: "Retorno amanhã" })).resolves.toEqual({ success: true });
 
     expect(db.createLead).toHaveBeenCalledWith(7, expect.objectContaining({ companyName: "Empresa de Teste", sourceId: 4, potentialValue: 4500, whatsapp: "11999999999", instagram: "@empresa_teste", website: "empresa.teste" }));
-    expect(db.updateLead).toHaveBeenCalledWith(7, 20, expect.objectContaining({ stage: "qualificado", proposalValue: 4000 }));
+    expect(db.updateLead).toHaveBeenCalledWith(7, 20, expect.objectContaining({ stage: "qualificado", proposalValue: 4000, nextFollowUpNote: "Retomar proposta com o decisor" }));
     expect(db.moveOpportunity).toHaveBeenCalledWith(7, 20, "proposta_enviada");
-    expect(db.createActivity).toHaveBeenCalledWith(7, expect.objectContaining({ opportunityId: 20, companyId: 10, type: "ligacao" }));
+    expect(db.createActivity).toHaveBeenCalledWith(7, expect.objectContaining({ opportunityId: 20, companyId: 10, type: "ligacao", channel: "telefone", interactionType: "proposta" }));
   });
 });

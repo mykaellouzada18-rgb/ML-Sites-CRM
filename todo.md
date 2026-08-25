@@ -35,6 +35,19 @@
 - [x] Organizar visualmente o formulário em Dados da empresa, Contatos e presença digital, Comercial e Observações.
 - [x] Persistir os novos dados de contato e presença digital no cadastro da empresa criado com a oportunidade.
 - [x] Validar o formulário ajustado em desktop e mobile sem alterar as demais áreas do CRM.
-- [ ] Salvar e entregar a atualização do formulário de nova oportunidade.
+- [x] Salvar e entregar a atualização do formulário de nova oportunidade.
 - [x] Validar o conteúdo e o contrato do modal Nova oportunidade com os novos campos opcionais.
 - [x] Validar visualmente o modal Nova oportunidade aberto em desktop e mobile.
+- [x] Estruturar os dados detalhados de oportunidade, interação, próximo contato e status financeiro.
+- [x] Criar painel detalhado com cabeçalho, etapa editável, fonte e resumo de empresa.
+- [x] Exibir e editar os canais de contato e presença digital da empresa.
+- [x] Criar cartões de informações comerciais com valores, pagamento e status financeiro.
+- [x] Criar seção de qualificação com interesse, necessidades, orçamento e observações.
+- [x] Criar timeline e formulário para registrar interações com canal, tipo, resultado e data/hora.
+- [x] Criar edição manual do próximo contato e respectiva observação.
+- [x] Preparar avisos internos para mudanças relevantes sem implementar automação de follow-up ou integrações externas.
+- [x] Validar a página detalhada em desktop e mobile sem alterar dashboard, pipeline ou formulário de criação.
+- [ ] Salvar e entregar a página detalhada de empresa e oportunidade.
+- [x] Cobrir por testes os fluxos de etapa, interação e próximo contato do painel detalhado.
+- [x] Disponibilizar uma prévia de desenvolvimento não publicada para revisar visualmente o painel detalhado com dados de referência.
+- [x] Corrigir a hierarquia e o espaçamento do cabeçalho do painel detalhado em tela móvel.

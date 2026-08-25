@@ -1,6 +1,6 @@
 import { relations } from "drizzle-orm";
 import { boolean, decimal, index, int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
-import { ACTIVITY_TYPES, INTEREST_LEVELS, PIPELINE_STAGES } from "../shared/crm";
+import { ACTIVITY_CHANNELS, ACTIVITY_TYPES, INTERACTION_TYPES, INTEREST_LEVELS, PIPELINE_STAGES } from "../shared/crm";
 
 export const users = mysqlTable("users", {
   id: int("id").autoincrement().primaryKey(),
@@ -68,14 +68,15 @@ export const opportunities = mysqlTable("opportunities", {
   paymentMethod: varchar("paymentMethod", { length: 120 }),
   financialStatus: varchar("financialStatus", { length: 120 }),
   interestLevel: mysqlEnum("interestLevel", INTEREST_LEVELS),
-  needsWebsite: boolean("needsWebsite").default(false).notNull(),
-  needsScheduling: boolean("needsScheduling").default(false).notNull(),
-  needsPaidMedia: boolean("needsPaidMedia").default(false).notNull(),
+  needsWebsite: boolean("needsWebsite"),
+  needsScheduling: boolean("needsScheduling"),
+  needsPaidMedia: boolean("needsPaidMedia"),
   budget: decimal("budget", { precision: 12, scale: 2 }),
   qualificationNotes: text("qualificationNotes"),
   lossReason: text("lossReason"),
   lastContactAt: timestamp("lastContactAt"),
   nextFollowUpAt: timestamp("nextFollowUpAt"),
+  nextFollowUpNote: text("nextFollowUpNote"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, table => [
@@ -91,6 +92,8 @@ export const activities = mysqlTable("activities", {
   companyId: int("companyId").notNull().references(() => companies.id, { onDelete: "cascade" }),
   opportunityId: int("opportunityId").references(() => opportunities.id, { onDelete: "cascade" }),
   type: mysqlEnum("type", ACTIVITY_TYPES).notNull().default("nota"),
+  channel: mysqlEnum("channel", ACTIVITY_CHANNELS).notNull().default("outro"),
+  interactionType: mysqlEnum("interactionType", INTERACTION_TYPES).notNull().default("outro"),
   note: text("note").notNull(),
   outcome: varchar("outcome", { length: 255 }),
   occurredAt: timestamp("occurredAt").defaultNow().notNull(),

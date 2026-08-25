@@ -56,6 +56,18 @@ export const ACTIVITY_TYPE_LABELS: Record<ActivityType, string> = {
   nota: "Observação",
 };
 
+export const ACTIVITY_CHANNELS = ["whatsapp", "instagram", "telefone", "email", "google", "outro"] as const;
+export type ActivityChannel = (typeof ACTIVITY_CHANNELS)[number];
+export const ACTIVITY_CHANNEL_LABELS: Record<ActivityChannel, string> = {
+  whatsapp: "WhatsApp", instagram: "Instagram", telefone: "Telefone", email: "E-mail", google: "Google", outro: "Outro",
+};
+
+export const INTERACTION_TYPES = ["primeiro_contato", "resposta", "qualificacao", "negociacao", "proposta", "outro"] as const;
+export type InteractionType = (typeof INTERACTION_TYPES)[number];
+export const INTERACTION_TYPE_LABELS: Record<InteractionType, string> = {
+  primeiro_contato: "Primeiro contato", resposta: "Resposta", qualificacao: "Qualificação", negociacao: "Negociação", proposta: "Proposta", outro: "Outro",
+};
+
 export const INTEREST_LEVELS = ["baixo", "medio", "alto", "muito_alto"] as const;
 export type InterestLevel = (typeof INTEREST_LEVELS)[number];
 
@@ -67,4 +79,3 @@ export const INTEREST_LABELS: Record<InterestLevel, string> = {
 };
 
 export const openPipelineStages = PIPELINE_STAGES.filter(stage => stage !== "ganho" && stage !== "perdido");
-
