@@ -399,10 +399,8 @@ export async function createCompany(ownerId: number, input: { name: string; segm
 export async function deleteCompany(ownerId: number, companyId: number) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
-  const linkedOpportunities = await db.select({ count: sql<number>`count(*)` }).from(opportunities).where(and(eq(opportunities.ownerId, ownerId), eq(opportunities.companyId, companyId)));
-  const guard = removalGuard("empresa", Number(linkedOpportunities[0]?.count ?? 0));
-  if (!guard.allowed) throw new Error(guard.message);
-  await db.delete(companies).where(and(eq(companies.ownerId, ownerId), eq(companies.id, companyId)));
+  const deleted = await db.delete(companies).where(and(eq(companies.ownerId, ownerId), eq(companies.id, companyId)));
+  if (Number(deleted[0].affectedRows ?? 0) === 0) throw new Error("Empresa não encontrada ou sem permissão para exclusão.");
 }
 
 export async function listContacts(ownerId: number, companyId: number) {

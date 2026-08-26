@@ -101,6 +101,15 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(detailSheet).not.toContain("Enviar pelo WhatsApp");
   });
 
+  it("mantém o contato por WhatsApp sob ação manual e exige confirmação antes de excluir a empresa", () => {
+    expect(detailSheet).toContain("Enviar WhatsApp");
+    expect(detailSheet).toContain("O CRM apenas abre a conversa com o texto preenchido.");
+    expect(detailSheet).toContain("não registra contato realizado automaticamente");
+    expect(detailSheet).toContain("Excluir esta empresa?");
+    expect(detailSheet).toContain("Deseja realmente continuar?");
+    expect(detailSheet).toContain("AlertDialogCancel");
+  });
+
   it("mantém a Central de Prospecção identificada, configurável e sem fontes externas reais", () => {
     const prospecting = source("client/src/pages/Prospecting.tsx");
     ["Central de Prospecção", "Configurar prospecção", "Resultados da prospecção", "Resumo da prospecção", "Histórico de pesquisas", "Dados de demonstração"].forEach(label => expect(prospecting).toContain(label));

@@ -153,3 +153,7 @@
 - [x] Adicionar as variáveis de ambiente exclusivas do servidor para a futura integração oficial da Meta.
 - [x] Validar que nenhuma credencial é exposta no frontend, persistida no banco ou usada para envio ou webhook nesta etapa.
 - [x] Testar a preparação de configuração e documentar as credenciais oficiais que o usuário deverá fornecer posteriormente.
+- [x] Analisar os fluxos de contato manual, exclusão de empresas e todas as dependências relacionadas.
+- [x] Adicionar ação de WhatsApp Web com número da empresa e mensagem fixa, sem API, webhook ou confirmação automática de envio.
+- [x] Implementar confirmação e exclusão definitiva de empresa com remoção consistente dos dados relacionados.
+- [x] Validar o comportamento manual de WhatsApp, cancelamento e confirmação de exclusão, limpeza relacional e regressões do CRM.
