@@ -129,4 +129,12 @@ describe("controles críticos e acessibilidade básica", () => {
     ["MANUAL_TYPES", "isDisplayedManualActivity", "WhatsApp", "Instagram", "Observação", "Mudança de etapa", "Data inicial", "Data final", "origin === \"manual\""].forEach(label => expect(activities).toContain(label));
     ["Próximas ações", "Responsável", "Registrar interação", "ACTIVITY_ORIGIN_LABELS"].forEach(label => expect(activities).not.toContain(label));
   });
+
+  it("mantém a Visão Geral restrita ao resumo comercial manual", () => {
+    const dashboard = source("client/src/pages/Dashboard.tsx");
+    const companyStages = source("shared/company-stage.ts");
+    ["Visão geral", "Acompanhe rapidamente suas empresas e oportunidades.", "Nova empresa", "Empresas", "COMPANY_STAGE_LABELS", "Atividades recentes", "Atenção", "Ações rápidas", "Prospectar empresas", "Ver empresas", "Ver Pipeline"].forEach(label => expect(dashboard).toContain(label));
+    ["Conversa iniciada", "Interessado", "Ganho", "Perdido"].forEach(label => expect(companyStages).toContain(label));
+    ["Valor em negociação", "Valor vendido", "Conversão comercial", "Cadência", "Próximas ações", "Alertas de acompanhamento", "automationAlerts", "upcomingFollowUps", "formatCurrency"].forEach(label => expect(dashboard).not.toContain(label));
+  });
 });

@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { activities, automationTasks, companies, notifications, opportunities, prospectingResults, prospectingSearches, prospectingSources, whatsappBotConversations } from "../drizzle/schema";
-import { createActivity, createLead, ensureDefaultSources, getDb, getLeadDetail, importProspectingResults, moveOpportunity } from "./db";
+import { createActivity, createLead, ensureDefaultSources, getDashboard, getDb, getLeadDetail, importProspectingResults, moveOpportunity } from "./db";
 
 const ownerId = 1;
 
@@ -44,6 +44,12 @@ describe("integração da operação comercial manual", () => {
       expect(moved?.stage).toBe("contato_inicial");
       expect(moved?.activities).toEqual(expect.arrayContaining([expect.objectContaining({ interactionType: "mensagem", origin: "manual" }), expect.objectContaining({ interactionType: "mudanca_etapa", origin: "manual" })]));
       expect(moved?.automationTasks).toHaveLength(0);
+      const dashboard = await getDashboard(ownerId);
+      expect(dashboard?.summary.companyCount).toBeGreaterThan(0);
+      expect(dashboard?.summary.stages).toEqual(expect.arrayContaining([expect.objectContaining({ stage: "conversa_iniciada", count: expect.any(Number) })]));
+      expect(dashboard?.recentActivities).toEqual(expect.arrayContaining([expect.objectContaining({ note: "Mensagem de apresentação enviada.", channel: "whatsapp" })]));
+      expect(dashboard?.attentionCompanies).toEqual(expect.arrayContaining([expect.objectContaining({ companyName: `${marker} manual` })]));
+      expect(dashboard).not.toHaveProperty("automationAlerts");
 
       const search = await db.insert(prospectingSearches).values({ ownerId, segment: "Barbearia", city: "Bauru", state: "SP", sourceKeys: JSON.stringify(["google_maps"]), prioritizeWithoutWebsite: true, requestedResults: 25, totalFound: 1, withoutWebsiteCount: 1, withWhatsappCount: 1, withInstagramCount: 1, isDemo: true });
       searchId = Number(search[0].insertId);

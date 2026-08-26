@@ -177,32 +177,28 @@ export async function getDashboard(ownerId: number) {
   if (!db) return null;
   const [companyCount] = await db.select({ count: sql<number>`count(*)` }).from(companies).where(eq(companies.ownerId, ownerId));
   const deals = await db.select().from(opportunities).where(eq(opportunities.ownerId, ownerId));
-  const now = new Date();
-  const dayEnd = new Date(now);
-  dayEnd.setHours(23, 59, 59, 999);
-  const commercial = calculateCommercialMetrics(deals);
+  const stageCounts = deals.reduce<Record<CompanyStage, number>>((summary, deal) => {
+    const stage = toCompanyStage(deal.stage);
+    summary[stage] += 1;
+    return summary;
+  }, { novo: 0, conversa_iniciada: 0, interessado: 0, ganho: 0, perdido: 0 });
   const recentActivities = await db.select({
-    id: activities.id, type: activities.type, note: activities.note, outcome: activities.outcome, occurredAt: activities.occurredAt,
+    id: activities.id, type: activities.type, channel: activities.channel, interactionType: activities.interactionType, note: activities.note, occurredAt: activities.occurredAt,
     companyName: companies.name, opportunityTitle: opportunities.title,
   }).from(activities).innerJoin(companies, eq(activities.companyId, companies.id)).leftJoin(opportunities, eq(activities.opportunityId, opportunities.id))
-    .where(eq(activities.ownerId, ownerId)).orderBy(desc(activities.occurredAt)).limit(6);
-  const upcomingFollowUps = await db.select({
-    id: opportunities.id, title: opportunities.title, stage: opportunities.stage, nextFollowUpAt: opportunities.nextFollowUpAt,
-    companyName: companies.name, potentialValue: opportunities.potentialValue,
-  }).from(opportunities).innerJoin(companies, eq(opportunities.companyId, companies.id))
-    .where(and(eq(opportunities.ownerId, ownerId), inArray(opportunities.stage, ["novo", "contato_inicial", "aguardando_resposta", "interessado", "qualificado", "negociacao", "proposta_enviada"]), sql`${opportunities.nextFollowUpAt} is not null`))
-    .orderBy(opportunities.nextFollowUpAt).limit(8);
-  const alertOverview = await getCommercialAlerts(ownerId);
+    .where(and(eq(activities.ownerId, ownerId), eq(activities.origin, "manual"))).orderBy(desc(activities.occurredAt)).limit(5);
+  const attentionRows = await db.select({
+    id: opportunities.id, stage: opportunities.stage, companyName: companies.name, segment: companies.segment, city: companies.city, state: companies.state,
+    whatsapp: companies.whatsapp, phone: companies.phone, instagram: companies.instagram,
+  }).from(opportunities).innerJoin(companies, eq(opportunities.companyId, companies.id)).where(eq(opportunities.ownerId, ownerId)).orderBy(desc(opportunities.updatedAt));
+  const attentionCompanies = attentionRows.filter(item => ["conversa_iniciada", "interessado"].includes(toCompanyStage(item.stage))).slice(0, 5);
   return {
-    metrics: {
-      companyCount: Number(companyCount?.count ?? 0), totalPotential: commercial.totalPotential, totalSold: commercial.totalSold,
-      conversionRate: commercial.conversionRate,
-      openDeals: commercial.openDeals, wonDeals: commercial.wonDeals,
-      overdueFollowUps: alertOverview.summary.overdue,
-      dueTodayFollowUps: alertOverview.summary.today,
-      unreadNotifications: alertOverview.alerts.length,
+    summary: {
+      companyCount: Number(companyCount?.count ?? 0),
+      stages: (Object.keys(stageCounts) as CompanyStage[]).map(stage => ({ stage, count: stageCounts[stage] })),
     },
-    stageSummary: commercial.stageSummary, recentActivities, upcomingFollowUps, automationAlerts: alertOverview.alerts,
+    recentActivities,
+    attentionCompanies,
   };
 }
 

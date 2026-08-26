@@ -173,3 +173,8 @@
 - [x] Simplificar Atividades como histórico manual com registro, filtros essenciais e sem avisos, agenda, tarefas ou dados de automação.
 - [x] Impedir a criação de novos registros automáticos de atividade, preservando o histórico existente e o restante do CRM.
 - [x] Validar Pipeline e Atividades em desktop/mobile, transições, registros manuais e ausência de elementos automáticos.
+- [x] Mapear dados e componentes reutilizáveis para a reformulação exclusiva da Visão Geral.
+- [x] Simplificar o cabeçalho, resumo e visual de Pipeline do dashboard para o modo comercial manual.
+- [x] Adicionar atividades manuais recentes, empresas em atenção e atalhos de navegação sem automações.
+- [x] Remover da Visão Geral os indicadores financeiros, agenda, alertas, tarefas e elementos automáticos.
+- [x] Validar responsividade, testes, acessibilidade e rotas do dashboard simplificado.

@@ -25,11 +25,7 @@ function userSessionToken(header: string | undefined) {
 }
 
 export const crmRouter = router({
-  dashboard: protectedProcedure.query(async ({ ctx }) => {
-    await db.ensurePreferences(ctx.user.id);
-    await db.scanFollowUps(ctx.user.id);
-    return db.getDashboard(ctx.user.id);
-  }),
+  dashboard: protectedProcedure.query(({ ctx }) => db.getDashboard(ctx.user.id)),
   leads: router({
     list: protectedProcedure.input(z.object({
       query: z.string().optional(), stage: stageSchema.optional(), companyStage: z.enum(COMPANY_STAGES).optional(), sourceId: z.number().int().positive().optional(), city: z.string().optional(), interestLevel: interestSchema.optional(),
