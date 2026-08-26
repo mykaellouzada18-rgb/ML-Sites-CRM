@@ -17,12 +17,12 @@ import {
 } from "../drizzle/schema";
 import { PIPELINE_STAGES, SOURCE_LABELS, STAGE_META, type LeadSortOption, type PipelineStage, type QualificationLevel } from "../shared/crm";
 import { automatedFollowUpForStage, automatedStageForInteraction, buildCommercialMessageSuggestion, type AutomationTaskStatus } from "../shared/commercial-automation";
-import { createDemoProspectingResults, PROSPECTING_CHANNEL_LABELS, type ProspectingChannel } from "../shared/prospecting";
+import { PROSPECTING_CHANNEL_LABELS, type ProspectingChannel } from "../shared/prospecting";
 import { calculateOpportunityQualification, decideProspectingImport, removalGuard, stageChangeActivityNote, stageNotificationTitle } from "../shared/crm-rules";
 import { buildAutomationAlerts, buildFollowUpNotifications, calculateCommercialMetrics, calculatePipelineSummary } from "../shared/crm-metrics";
 import { initialWhatsAppBotState, WHATSAPP_BOT_POLICY } from "../shared/whatsapp-bot";
 import { toCompanyStage, type CompanyStage } from "../shared/company-stage";
-import { searchGooglePlaces } from "./integrations/googlePlaces";
+import { PROSPECTING_RESULT_LIMIT, searchGooglePlaces } from "./integrations/googlePlaces";
 import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -75,12 +75,9 @@ const parseSourceKeys = (value: string) => {
 export async function runProspectingSearch(ownerId: number, input: ProspectingSearchInput) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
-  const sourceKeys = input.sourceKeys?.length ? input.sourceKeys : ["google_maps"] as ProspectingChannel[];
-  const requestedResults = input.requestedResults ?? 50;
-  const useGoogleMaps = sourceKeys.includes("google_maps");
-  const nonGoogleSources = sourceKeys.filter(source => source !== "google_maps");
-  const googleResults = useGoogleMaps ? await searchGooglePlaces({ ...input, requestedResults }) : [];
-  const demoResults = nonGoogleSources.length ? createDemoProspectingResults(input.segment, input.city, nonGoogleSources).slice(0, Math.min(requestedResults, 4)) : [];
+  const sourceKeys = ["google_maps"] as ProspectingChannel[];
+  const requestedResults = Math.min(Math.max(input.requestedResults ?? PROSPECTING_RESULT_LIMIT, 1), PROSPECTING_RESULT_LIMIT);
+  const googleResults = await searchGooglePlaces({ ...input, requestedResults });
   const realRows = googleResults.map(result => ({
     name: result.name, segment: input.segment, address: result.address ?? null, city: result.city ?? input.city, state: result.state && result.state.length <= 2 ? result.state : null,
     phone: result.phone ?? null, whatsapp: null, instagram: null, website: result.website ?? null, googleMapsUrl: result.googleMapsUrl ?? null, linkedinUrl: null,
@@ -88,19 +85,12 @@ export async function runProspectingSearch(ownerId: number, input: ProspectingSe
     rating: result.rating?.toFixed(1) ?? null, reviewCount: result.reviewCount ?? null,
     opportunity: result.website ? "media" : "alta", notes: result.address ? `Endereço Google Maps: ${result.address}` : "Endereço não informado pela Google Places API.",
   }));
-  const demoRows = demoResults.map(result => ({
-    name: result.name, segment: input.segment, address: null, city: input.city, state: input.state ?? null, phone: result.phone, whatsapp: result.whatsapp ?? null,
-    instagram: result.instagram ?? null, website: result.website ?? null, googleMapsUrl: result.googleMapsUrl ?? null, linkedinUrl: result.linkedinUrl ?? null,
-    sourceKey: result.sourceKey, sourceLabel: PROSPECTING_CHANNEL_LABELS[result.sourceKey], provider: "demo", providerPlaceId: null,
-    rating: null, reviewCount: null,
-    opportunity: result.opportunity, notes: result.notes,
-  }));
-  const searchRows = [...realRows, ...demoRows].sort((left, right) => input.prioritizeWithoutWebsite ? Number(Boolean(left.website)) - Number(Boolean(right.website)) : 0);
+  const searchRows = realRows.sort((left, right) => input.prioritizeWithoutWebsite ? Number(Boolean(left.website)) - Number(Boolean(right.website)) : 0);
   const searchResult = await db.insert(prospectingSearches).values({
     ownerId, segment: input.segment, city: input.city, state: input.state ?? "", sourceKeys: JSON.stringify(sourceKeys),
     prioritizeWithoutWebsite: input.prioritizeWithoutWebsite ?? false, requestedResults, totalFound: searchRows.length,
     withoutWebsiteCount: searchRows.filter(result => !result.website).length, withWhatsappCount: searchRows.filter(result => Boolean(result.whatsapp)).length,
-    withInstagramCount: searchRows.filter(result => Boolean(result.instagram)).length, isDemo: !useGoogleMaps,
+    withInstagramCount: searchRows.filter(result => Boolean(result.instagram)).length, isDemo: false,
   });
   const searchId = Number(searchResult[0].insertId);
   if (searchRows.length) await db.insert(prospectingResults).values(searchRows.map(result => ({ searchId, ...result })));

@@ -178,7 +178,11 @@
 - [x] Adicionar atividades manuais recentes, empresas em atenção e atalhos de navegação sem automações.
 - [x] Remover da Visão Geral os indicadores financeiros, agenda, alertas, tarefas e elementos automáticos.
 - [x] Validar responsividade, testes, acessibilidade e rotas do dashboard simplificado.
-- [ ] Inspecionar o repositório ML-Sites-CRM e as integrações disponíveis para sincronização contínua.
-- [ ] Definir um fluxo seguro de envio de alterações futuras ao GitHub sem sobrescrever trabalho existente.
-- [ ] Publicar a versão atual do CRM no repositório GitHub selecionado.
-- [ ] Orientar ou validar a conexão entre o repositório GitHub e o projeto do Vercel para implantações automáticas.
+- [x] Inspecionar o repositório ML-Sites-CRM e as integrações disponíveis para sincronização contínua.
+- [x] Definir um fluxo seguro de envio de alterações futuras ao GitHub sem sobrescrever trabalho existente.
+- [x] Publicar a versão atual do CRM no repositório GitHub selecionado.
+- [x] Orientar ou validar a conexão entre o repositório GitHub e o projeto do Vercel para implantações automáticas.
+- [x] Mapear o limite atual de resultados entre a Central de Prospecção, o contrato tRPC e a integração de busca.
+- [x] Ajustar exclusivamente o máximo de resultados de prospecção para 500 empresas por busca.
+- [x] Validar deduplicação, contrato de busca, interface existente e limites de retorno de até 500 empresas.
+- [x] Garantir que a busca ampliada não use dados demonstrativos, artificiais ou fictícios para completar resultados.
