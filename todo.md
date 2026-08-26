@@ -186,3 +186,7 @@
 - [x] Ajustar exclusivamente o máximo de resultados de prospecção para 500 empresas por busca.
 - [x] Validar deduplicação, contrato de busca, interface existente e limites de retorno de até 500 empresas.
 - [x] Garantir que a busca ampliada não use dados demonstrativos, artificiais ou fictícios para completar resultados.
+- [x] Diagnosticar a configuração de build, entrada, saída e roteamento responsável pela exposição de código-fonte no Vercel.
+- [x] Apresentar a causa exata e o plano de correção antes de modificar a configuração de deploy.
+- [x] Corrigir o deploy do Vercel para executar a aplicação React, Express e tRPC sem servir arquivos-fonte.
+- [x] Validar a correção localmente, salvar checkpoint e sincronizar o ajuste à branch main do GitHub.
