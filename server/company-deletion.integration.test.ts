@@ -20,6 +20,8 @@ describe("exclusão definitiva de empresa", () => {
       companyId = created.companyId;
       opportunityId = created.opportunityId;
       await db.insert(contacts).values({ companyId, name: "Contato de teste", phone: "14999990002", isPrimary: true });
+      const taskResult = await db.insert(automationTasks).values({ ownerId, companyId, opportunityId, kind: "initial_contact", status: "open", title: "Registro legado", dueAt: new Date(), messageDraft: "Rascunho legado", automationReason: "Cobertura de exclusão em cascata" });
+      await db.insert(whatsappBotConversations).values({ ownerId, companyId, opportunityId, automationTaskId: Number(taskResult[0].insertId), state: "ready_initial", integrationStatus: "not_configured", messageLimit: 1, recipientPhone: "14999990002", initialMessageDraft: "Mensagem legada" });
       expect((await db.select().from(automationTasks).where(eq(automationTasks.opportunityId, opportunityId))).length).toBeGreaterThan(0);
       expect((await db.select().from(whatsappBotConversations).where(eq(whatsappBotConversations.opportunityId, opportunityId))).length).toBe(1);
 

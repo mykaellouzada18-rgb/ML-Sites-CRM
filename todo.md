@@ -167,3 +167,9 @@
 - [x] Refatorar a lista com busca, ordenação simples, WhatsApp manual, seleção e exclusão definitiva em massa com confirmação.
 - [x] Remover a exclusão da ficha e reduzir seus conteúdos aos dados essenciais de contato, fonte, etapa, prioridade e próximo contato.
 - [x] Validar filtros, etapas, seleção, exclusão em cascata, links manuais e responsividade sem alterar Prospecção, Pipeline, Atividades, Dashboard ou Configurações.
+- [x] Analisar Pipeline, Atividades e as dependências de registros automáticos antes de adotar o modo operacional manual.
+- [x] Simplificar a Pipeline para cinco etapas visíveis, busca e movimentação direta, sem métricas ou filtros comerciais adicionais.
+- [x] Refatorar os cards do Kanban para contatos manuais e acesso rápido aos detalhes, sem dados financeiros, prioridade ou próximos contatos.
+- [x] Simplificar Atividades como histórico manual com registro, filtros essenciais e sem avisos, agenda, tarefas ou dados de automação.
+- [x] Impedir a criação de novos registros automáticos de atividade, preservando o histórico existente e o restante do CRM.
+- [x] Validar Pipeline e Atividades em desktop/mobile, transições, registros manuais e ausência de elementos automáticos.

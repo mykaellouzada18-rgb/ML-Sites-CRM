@@ -47,16 +47,15 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(newLeadDialog).toContain('get("modal") === "new-opportunity"');
   });
 
-  it("mantém ações explícitas para movimentação e acompanhamento da oportunidade", () => {
+  it("mantém o Pipeline reduzido a ações manuais e cinco estágios visíveis", () => {
     expect(pipeline).toContain("move.mutate");
     expect(pipeline).toContain("onClick={() => onOpen(lead.id)}");
-    expect(pipeline).toContain("<LeadDetailSheet id={selectedId}");
-    expect(detailSheet).toContain("updateLead.mutate");
-    expect(detailSheet).toContain("createActivity.mutate");
-    expect(detailSheet).toContain("createContact.mutate");
-    expect(detailSheet).toContain("Marcar contato como realizado");
-    expect(detailSheet).toContain("executeAutomationTask.mutate");
-    expect(detailSheet).toContain("mesmo antes do prazo");
+    expect(pipeline).toContain("<CompanyDetailSheet id={selectedId}");
+    expect(pipeline).toContain("COMPANY_STAGES");
+    expect(pipeline).toContain("buildProspectingWhatsAppUrl");
+    expect(pipeline).not.toContain("potentialValue");
+    expect(pipeline).not.toContain("nextFollowUp");
+    expect(pipeline).not.toContain("automationTasks");
   });
 
   it("mantém título acessível mesmo quando a ficha de oportunidade está indisponível", () => {
@@ -85,13 +84,10 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(leads).not.toContain("factor.label");
   });
 
-  it("mantém os alertas automáticos integrados às áreas comerciais sem uma fonte paralela", () => {
+  it("remove alertas e automações da visualização de Atividades", () => {
     const activities = source("client/src/pages/Activities.tsx");
-    const dashboard = source("client/src/pages/Dashboard.tsx");
-    ["Acompanhamento automático", "Central de avisos", "Abrir", "Concluir"].forEach(label => expect(activities).toContain(label));
-    expect(activities).toContain("overview?.alerts");
-    expect(dashboard).toContain("data.automationAlerts");
-    expect(dashboard).toContain("Alertas de acompanhamento");
+    ["Atividades registradas", "Registrar atividade", "Buscar empresa", "Todos os tipos"].forEach(label => expect(activities).toContain(label));
+    ["Acompanhamento automático", "Central de avisos", "overview?.alerts", "automationTasks", "Próximas ações"].forEach(label => expect(activities).not.toContain(label));
   });
 
   it("deixa o fluxo futuro de WhatsApp visível sem expor uma ação de envio nesta etapa", () => {
@@ -128,9 +124,9 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(prospecting).not.toContain("Histórico de pesquisas");
   });
 
-  it("mantém histórico cronológico, formulário de interação e filtros comerciais de atividades", () => {
+  it("mantém o histórico cronológico manual com filtros essenciais", () => {
     const activities = source("client/src/pages/Activities.tsx");
-    ["Histórico cronológico", "Filtros do histórico", "Próximas ações", "Responsável", "Mais recentes primeiro"].forEach(label => expect(activities).toContain(label));
-    ["Próxima ação", "Responsável:", "Registrar interação", "Descrição", "ACTIVITY_ORIGIN_LABELS"].forEach(label => expect(detailSheet).toContain(label));
+    ["MANUAL_TYPES", "isDisplayedManualActivity", "WhatsApp", "Instagram", "Observação", "Mudança de etapa", "Data inicial", "Data final", "origin === \"manual\""].forEach(label => expect(activities).toContain(label));
+    ["Próximas ações", "Responsável", "Registrar interação", "ACTIVITY_ORIGIN_LABELS"].forEach(label => expect(activities).not.toContain(label));
   });
 });
