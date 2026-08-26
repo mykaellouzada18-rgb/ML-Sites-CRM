@@ -3,6 +3,7 @@ import { z } from "zod";
 import { COOKIE_NAME } from "../../shared/const";
 import { ACTIVITY_CHANNELS, ACTIVITY_ORIGINS, ACTIVITY_TYPES, INTERACTION_TYPES, INTEREST_LEVELS, LEAD_SORT_OPTIONS, PIPELINE_STAGES, QUALIFICATION_LEVELS } from "../../shared/crm";
 import { PROSPECTING_CHANNELS } from "../../shared/prospecting";
+import { COMPANY_STAGES } from "../../shared/company-stage";
 import * as db from "../db";
 import { createHeartbeatJob, updateHeartbeatJob } from "../_core/heartbeat";
 import { protectedProcedure, router } from "../_core/trpc";
@@ -31,7 +32,7 @@ export const crmRouter = router({
   }),
   leads: router({
     list: protectedProcedure.input(z.object({
-      query: z.string().optional(), stage: stageSchema.optional(), sourceId: z.number().int().positive().optional(), city: z.string().optional(), interestLevel: interestSchema.optional(),
+      query: z.string().optional(), stage: stageSchema.optional(), companyStage: z.enum(COMPANY_STAGES).optional(), sourceId: z.number().int().positive().optional(), city: z.string().optional(), interestLevel: interestSchema.optional(),
       qualification: qualificationSchema.optional(), sortBy: leadSortSchema.optional(),
     }).optional()).query(({ ctx, input }) => db.listLeads(ctx.user.id, input)),
     get: protectedProcedure.input(z.object({ id: z.number().int().positive() })).query(({ ctx, input }) => db.getLeadDetail(ctx.user.id, input.id)),
@@ -80,6 +81,7 @@ export const crmRouter = router({
       googleMapsUrl: z.string().max(500).nullable().optional(), linkedinUrl: z.string().max(500).nullable().optional(), sourceId: z.number().int().positive().nullable().optional(), notes: z.string().max(5000).nullable().optional(),
     })).mutation(async ({ ctx, input }) => { const { id, ...update } = input; await db.updateCompany(ctx.user.id, id, update); return { success: true }; }),
     delete: protectedProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ ctx, input }) => { await db.deleteCompany(ctx.user.id, input.id); return { success: true }; }),
+    deleteMany: protectedProcedure.input(z.object({ ids: z.array(z.number().int().positive()).min(1).max(100) })).mutation(({ ctx, input }) => db.deleteCompanies(ctx.user.id, input.ids)),
   }),
   contacts: router({
     list: protectedProcedure.input(z.object({ companyId: z.number().int().positive() })).query(({ ctx, input }) => db.listContacts(ctx.user.id, input.companyId)),

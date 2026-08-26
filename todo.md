@@ -162,3 +162,8 @@
 - [x] Apresentar resultados em cartões objetivos com avaliação, endereço, telefone, Instagram e WhatsApp manual.
 - [x] Implementar seleção em massa, contagem e salvamento seletivo de leads preservando os dados encontrados.
 - [x] Validar busca, ações externas manuais, seleção, importação, dados ausentes e responsividade da Central de Prospecção.
+- [x] Analisar a lista de Empresas, a ficha detalhada, as etapas atuais e suas dependências antes da simplificação.
+- [x] Simplificar o fluxo de etapas para Novo, Conversa iniciada, Interessado, Ganho e Perdido, preservando dados existentes de forma segura.
+- [x] Refatorar a lista com busca, ordenação simples, WhatsApp manual, seleção e exclusão definitiva em massa com confirmação.
+- [x] Remover a exclusão da ficha e reduzir seus conteúdos aos dados essenciais de contato, fonte, etapa, prioridade e próximo contato.
+- [x] Validar filtros, etapas, seleção, exclusão em cascata, links manuais e responsividade sem alterar Prospecção, Pipeline, Atividades, Dashboard ou Configurações.

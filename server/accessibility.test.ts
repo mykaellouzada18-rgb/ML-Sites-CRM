@@ -10,6 +10,7 @@ describe("controles críticos e acessibilidade básica", () => {
   const layout = source("client/src/components/DashboardLayout.tsx");
   const newLeadDialog = source("client/src/components/NewLeadDialog.tsx");
   const detailSheet = source("client/src/components/LeadDetailSheet.tsx");
+  const companyDetailSheet = source("client/src/components/CompanyDetailSheet.tsx");
   const pipeline = source("client/src/pages/Pipeline.tsx");
 
   it("preserva foco visível e nomes acessíveis nos controles compactos", () => {
@@ -75,12 +76,12 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(detailSheet).toContain("updateLead.mutate({ id: lead.id, stage: next");
   });
 
-  it("mantém a qualificação com pontuação destacada, progresso e ação para completar dados", () => {
+  it("mantém a qualificação completa no painel comercial e a prioridade compacta na lista de Empresas", () => {
     ["Pontuação atual", "Dados pendentes", "Completar qualificação", "qualification-form", "role=\"progressbar\""].forEach(label => expect(detailSheet).toContain(label));
     expect(detailSheet).not.toContain("Por que este lead é prioritário?");
     const leads = source("client/src/pages/Leads.tsx");
-    expect(leads).toContain("Prioridade comercial");
-    expect(leads).toContain("Pontos");
+    expect(leads).toContain("Prioridade");
+    expect(leads).toContain("PriorityPill");
     expect(leads).not.toContain("factor.label");
   });
 
@@ -108,6 +109,15 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(detailSheet).toContain("Excluir esta empresa?");
     expect(detailSheet).toContain("Deseja realmente continuar?");
     expect(detailSheet).toContain("AlertDialogCancel");
+  });
+
+  it("mantém a aba Empresas enxuta, com exclusão apenas na lista e ficha compacta", () => {
+    const leads = source("client/src/pages/Leads.tsx");
+    ["Buscar empresa", "Todas as etapas", "Todas as fontes", "Excluir empresas", "Selecionar todas", "WhatsApp", "Próximo contato", "Detalhes"].forEach(label => expect(leads).toContain(label));
+    expect(leads).not.toContain("Potencial");
+    ["Etapa atual", "Prioridade", "WhatsApp", "Instagram", "Site", "Google Maps", "Próximo contato"].forEach(label => expect(companyDetailSheet).toContain(label));
+    expect(companyDetailSheet).not.toContain("Excluir empresa");
+    expect(companyDetailSheet).not.toContain("Histórico de interações");
   });
 
   it("mantém a Central de Prospecção objetiva, acessível e voltada à ação manual", () => {

@@ -16,6 +16,7 @@ const db = vi.hoisted(() => ({
   completeFollowUp: vi.fn(async () => undefined),
   runProspectingSearch: vi.fn(async () => ({ id: 81, results: [] })),
   importProspectingResults: vi.fn(async () => ({ imported: 2, skipped: 1 })),
+  deleteCompanies: vi.fn(async () => ({ deleted: 2 })),
 }));
 
 vi.mock("./db", () => db);
@@ -64,6 +65,14 @@ describe("fluxos comerciais do roteador CRM", () => {
     const caller = crmRouter.createCaller(createContext());
     await expect(caller.prospecting.search({ segment: "Barbearia", city: "Londres" })).resolves.toEqual({ id: 81, results: [] });
     expect(db.runProspectingSearch).toHaveBeenLastCalledWith(7, expect.objectContaining({ segment: "Barbearia", city: "Londres", requestedResults: 50 }));
+  });
+
+  it("encaminha o filtro compacto e a exclusão em massa da aba Empresas", async () => {
+    const caller = crmRouter.createCaller(createContext());
+    await expect(caller.leads.list({ companyStage: "conversa_iniciada", sortBy: "score_desc" })).resolves.toEqual([]);
+    await expect(caller.companies.deleteMany({ ids: [10, 11] })).resolves.toEqual({ deleted: 2 });
+    expect(db.listLeads).toHaveBeenLastCalledWith(7, { companyStage: "conversa_iniciada", sortBy: "score_desc" });
+    expect(db.deleteCompanies).toHaveBeenCalledWith(7, [10, 11]);
   });
 
   it("encaminha filtros e ordenação de qualificação para a consulta protegida de oportunidades", async () => {

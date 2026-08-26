@@ -21,6 +21,7 @@ import { createDemoProspectingResults, PROSPECTING_CHANNEL_LABELS, type Prospect
 import { calculateOpportunityQualification, decideProspectingImport, removalGuard, stageChangeActivityNote, stageNotificationTitle } from "../shared/crm-rules";
 import { buildAutomationAlerts, buildFollowUpNotifications, calculateCommercialMetrics, calculatePipelineSummary } from "../shared/crm-metrics";
 import { initialWhatsAppBotState, WHATSAPP_BOT_POLICY } from "../shared/whatsapp-bot";
+import { toCompanyStage, type CompanyStage } from "../shared/company-stage";
 import { searchGooglePlaces } from "./integrations/googlePlaces";
 import { ENV } from "./_core/env";
 
@@ -207,7 +208,7 @@ export async function getDashboard(ownerId: number) {
   };
 }
 
-export type LeadFilters = { query?: string; stage?: PipelineStage; sourceId?: number; city?: string; segment?: string; minPotential?: number; maxPotential?: number; interestLevel?: string; qualification?: QualificationLevel; sortBy?: LeadSortOption };
+export type LeadFilters = { query?: string; stage?: PipelineStage; companyStage?: CompanyStage; sourceId?: number; city?: string; segment?: string; minPotential?: number; maxPotential?: number; interestLevel?: string; qualification?: QualificationLevel; sortBy?: LeadSortOption };
 
 export async function listLeads(ownerId: number, filters: LeadFilters = {}) {
   const db = await getDb();
@@ -234,6 +235,7 @@ export async function listLeads(ownerId: number, filters: LeadFilters = {}) {
     return { ...row, qualification };
   });
   const filteredRows = qualifiedRows.filter(row => {
+    if (filters.companyStage && toCompanyStage(row.stage) !== filters.companyStage) return false;
     if (filters.qualification && row.qualification.classification !== filters.qualification) return false;
     if (filters.segment && !row.segment?.toLocaleLowerCase("pt-BR").includes(filters.segment.toLocaleLowerCase("pt-BR"))) return false;
     const potentialValue = Number(row.potentialValue ?? 0);
@@ -405,6 +407,13 @@ export async function deleteCompany(ownerId: number, companyId: number) {
   if (!db) throw new Error("Banco de dados indisponível");
   const deleted = await db.delete(companies).where(and(eq(companies.ownerId, ownerId), eq(companies.id, companyId)));
   if (Number(deleted[0].affectedRows ?? 0) === 0) throw new Error("Empresa não encontrada ou sem permissão para exclusão.");
+}
+
+export async function deleteCompanies(ownerId: number, companyIds: number[]) {
+  const uniqueIds = Array.from(new Set(companyIds));
+  if (!uniqueIds.length) return { deleted: 0 };
+  for (const companyId of uniqueIds) await deleteCompany(ownerId, companyId);
+  return { deleted: uniqueIds.length };
 }
 
 export async function listContacts(ownerId: number, companyId: number) {
