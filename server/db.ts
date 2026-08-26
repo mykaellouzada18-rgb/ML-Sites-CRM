@@ -65,7 +65,7 @@ const asNumber = (value: string | null | undefined) => Number(value ?? 0);
 const money = (value: number | undefined | null) => value === undefined || value === null ? null : value.toFixed(2);
 const defaultSources = Object.entries(SOURCE_LABELS).map(([key, name]) => ({ key, name }));
 
-type ProspectingSearchInput = { segment: string; city: string; state: string; sourceKeys: ProspectingChannel[]; prioritizeWithoutWebsite: boolean; requestedResults: number };
+type ProspectingSearchInput = { segment: string; city: string; state?: string; sourceKeys?: ProspectingChannel[]; prioritizeWithoutWebsite?: boolean; requestedResults?: number };
 
 const parseSourceKeys = (value: string) => {
   try { return JSON.parse(value) as ProspectingChannel[]; } catch { return []; }
@@ -74,26 +74,30 @@ const parseSourceKeys = (value: string) => {
 export async function runProspectingSearch(ownerId: number, input: ProspectingSearchInput) {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível");
-  const useGoogleMaps = input.sourceKeys.includes("google_maps");
-  const nonGoogleSources = input.sourceKeys.filter(source => source !== "google_maps");
-  const googleResults = useGoogleMaps ? await searchGooglePlaces(input) : [];
-  const demoResults = nonGoogleSources.length ? createDemoProspectingResults(input.segment, input.city, nonGoogleSources).slice(0, Math.min(input.requestedResults, 4)) : [];
+  const sourceKeys = input.sourceKeys?.length ? input.sourceKeys : ["google_maps"] as ProspectingChannel[];
+  const requestedResults = input.requestedResults ?? 50;
+  const useGoogleMaps = sourceKeys.includes("google_maps");
+  const nonGoogleSources = sourceKeys.filter(source => source !== "google_maps");
+  const googleResults = useGoogleMaps ? await searchGooglePlaces({ ...input, requestedResults }) : [];
+  const demoResults = nonGoogleSources.length ? createDemoProspectingResults(input.segment, input.city, nonGoogleSources).slice(0, Math.min(requestedResults, 4)) : [];
   const realRows = googleResults.map(result => ({
-    name: result.name, segment: input.segment, address: result.address ?? null, city: result.city ?? input.city, state: result.state ?? input.state,
+    name: result.name, segment: input.segment, address: result.address ?? null, city: result.city ?? input.city, state: result.state && result.state.length <= 2 ? result.state : null,
     phone: result.phone ?? null, whatsapp: null, instagram: null, website: result.website ?? null, googleMapsUrl: result.googleMapsUrl ?? null, linkedinUrl: null,
     sourceKey: "google_maps" as const, sourceLabel: PROSPECTING_CHANNEL_LABELS.google_maps, provider: "google_places", providerPlaceId: result.providerPlaceId,
+    rating: result.rating?.toFixed(1) ?? null, reviewCount: result.reviewCount ?? null,
     opportunity: result.website ? "media" : "alta", notes: result.address ? `Endereço Google Maps: ${result.address}` : "Endereço não informado pela Google Places API.",
   }));
   const demoRows = demoResults.map(result => ({
-    name: result.name, segment: input.segment, address: null, city: input.city, state: input.state, phone: result.phone, whatsapp: result.whatsapp ?? null,
+    name: result.name, segment: input.segment, address: null, city: input.city, state: input.state ?? null, phone: result.phone, whatsapp: result.whatsapp ?? null,
     instagram: result.instagram ?? null, website: result.website ?? null, googleMapsUrl: result.googleMapsUrl ?? null, linkedinUrl: result.linkedinUrl ?? null,
     sourceKey: result.sourceKey, sourceLabel: PROSPECTING_CHANNEL_LABELS[result.sourceKey], provider: "demo", providerPlaceId: null,
+    rating: null, reviewCount: null,
     opportunity: result.opportunity, notes: result.notes,
   }));
   const searchRows = [...realRows, ...demoRows].sort((left, right) => input.prioritizeWithoutWebsite ? Number(Boolean(left.website)) - Number(Boolean(right.website)) : 0);
   const searchResult = await db.insert(prospectingSearches).values({
-    ownerId, segment: input.segment, city: input.city, state: input.state, sourceKeys: JSON.stringify(input.sourceKeys),
-    prioritizeWithoutWebsite: input.prioritizeWithoutWebsite, requestedResults: input.requestedResults, totalFound: searchRows.length,
+    ownerId, segment: input.segment, city: input.city, state: input.state ?? "", sourceKeys: JSON.stringify(sourceKeys),
+    prioritizeWithoutWebsite: input.prioritizeWithoutWebsite ?? false, requestedResults, totalFound: searchRows.length,
     withoutWebsiteCount: searchRows.filter(result => !result.website).length, withWhatsappCount: searchRows.filter(result => Boolean(result.whatsapp)).length,
     withInstagramCount: searchRows.filter(result => Boolean(result.instagram)).length, isDemo: !useGoogleMaps,
   });

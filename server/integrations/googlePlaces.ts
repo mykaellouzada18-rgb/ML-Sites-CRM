@@ -5,8 +5,11 @@ export const GOOGLE_PLACES_FIELD_MASK = [
   "places.formattedAddress",
   "places.addressComponents",
   "places.nationalPhoneNumber",
+  "places.internationalPhoneNumber",
   "places.websiteUri",
   "places.googleMapsUri",
+  "places.rating",
+  "places.userRatingCount",
 ].join(",");
 
 export type GooglePlacesAddressComponent = {
@@ -21,8 +24,11 @@ export type GooglePlacesPlace = {
   formattedAddress?: string;
   addressComponents?: GooglePlacesAddressComponent[];
   nationalPhoneNumber?: string;
+  internationalPhoneNumber?: string;
   websiteUri?: string;
   googleMapsUri?: string;
+  rating?: number;
+  userRatingCount?: number;
 };
 
 export type NormalizedGooglePlace = {
@@ -34,6 +40,8 @@ export type NormalizedGooglePlace = {
   phone?: string;
   website?: string;
   googleMapsUrl?: string;
+  rating?: number;
+  reviewCount?: number;
 };
 
 type GooglePlacesSearchResponse = { places?: GooglePlacesPlace[]; nextPageToken?: string };
@@ -41,7 +49,7 @@ type GooglePlacesSearchResponse = { places?: GooglePlacesPlace[]; nextPageToken?
 export type GooglePlacesSearchInput = {
   segment: string;
   city: string;
-  state: string;
+  state?: string;
   requestedResults: number;
 };
 
@@ -61,9 +69,11 @@ export function normalizeGooglePlace(place: GooglePlacesPlace): NormalizedGoogle
     address: place.formattedAddress,
     city,
     state,
-    phone: place.nationalPhoneNumber,
+    phone: place.internationalPhoneNumber ?? place.nationalPhoneNumber,
     website: place.websiteUri,
     googleMapsUrl: place.googleMapsUri,
+    rating: place.rating,
+    reviewCount: place.userRatingCount,
   };
 }
 
@@ -84,9 +94,8 @@ export async function searchGooglePlaces(input: GooglePlacesSearchInput, apiKey 
           "X-Goog-FieldMask": GOOGLE_PLACES_FIELD_MASK,
         },
         body: JSON.stringify({
-          textQuery: `${input.segment} em ${input.city}, ${input.state}, Brasil`,
+          textQuery: `${input.segment} em ${input.city}`,
           languageCode: "pt-BR",
-          regionCode: "BR",
           pageSize: Math.min(Math.max(targetCount - results.length, 1), 20),
           ...(pageToken ? { pageToken } : {}),
         }),

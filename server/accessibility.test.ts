@@ -110,12 +110,12 @@ describe("controles críticos e acessibilidade básica", () => {
     expect(detailSheet).toContain("AlertDialogCancel");
   });
 
-  it("mantém a Central de Prospecção identificada, configurável e sem fontes externas reais", () => {
+  it("mantém a Central de Prospecção objetiva, acessível e voltada à ação manual", () => {
     const prospecting = source("client/src/pages/Prospecting.tsx");
-    ["Central de Prospecção", "Configurar prospecção", "Resultados da prospecção", "Resumo da prospecção", "Histórico de pesquisas", "Dados de demonstração"].forEach(label => expect(prospecting).toContain(label));
-    expect(prospecting).toContain("Buscar empresas");
-    expect(prospecting).toContain("Adicionar selecionadas ao CRM");
-    expect(prospecting).toContain("Priorizar empresas sem site");
+    ["Central de Prospecção", "Buscar empresas", "O que? Ex: restaurantes, dentistas, mercados", "Onde? Ex: Curitiba, Londres", "Selecionar todos", "Salvar", "Instagram indisponível", "WhatsApp indisponível"].forEach(label => expect(prospecting).toContain(label));
+    expect(prospecting).toContain("target=\"_blank\"");
+    expect(prospecting).not.toContain("Priorizar empresas sem site");
+    expect(prospecting).not.toContain("Histórico de pesquisas");
   });
 
   it("mantém histórico cronológico, formulário de interação e filtros comerciais de atividades", () => {

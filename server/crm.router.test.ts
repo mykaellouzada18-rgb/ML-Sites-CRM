@@ -60,6 +60,12 @@ describe("fluxos comerciais do roteador CRM", () => {
     expect(db.importProspectingResults).toHaveBeenCalledWith(7, [901, 902, 903], "CRM Test");
   });
 
+  it("aceita uma pesquisa internacional com somente segmento e cidade", async () => {
+    const caller = crmRouter.createCaller(createContext());
+    await expect(caller.prospecting.search({ segment: "Barbearia", city: "Londres" })).resolves.toEqual({ id: 81, results: [] });
+    expect(db.runProspectingSearch).toHaveBeenLastCalledWith(7, expect.objectContaining({ segment: "Barbearia", city: "Londres", requestedResults: 50 }));
+  });
+
   it("encaminha filtros e ordenação de qualificação para a consulta protegida de oportunidades", async () => {
     const caller = crmRouter.createCaller(createContext());
     await expect(caller.leads.list({ qualification: "alta", sortBy: "score_desc", query: "clínica" })).resolves.toEqual([]);

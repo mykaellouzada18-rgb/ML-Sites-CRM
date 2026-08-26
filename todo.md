@@ -157,3 +157,8 @@
 - [x] Adicionar ação de WhatsApp Web com número da empresa e mensagem fixa, sem API, webhook ou confirmação automática de envio.
 - [x] Implementar confirmação e exclusão definitiva de empresa com remoção consistente dos dados relacionados.
 - [x] Validar o comportamento manual de WhatsApp, cancelamento e confirmação de exclusão, limpeza relacional e regressões do CRM.
+- [x] Analisar a Central de Prospecção e o contrato atual de busca e importação sem alterar outras áreas do CRM.
+- [x] Simplificar a busca para Segmento + Cidade livre, incluindo cidades internacionais e removendo filtros da tela.
+- [x] Apresentar resultados em cartões objetivos com avaliação, endereço, telefone, Instagram e WhatsApp manual.
+- [x] Implementar seleção em massa, contagem e salvamento seletivo de leads preservando os dados encontrados.
+- [x] Validar busca, ações externas manuais, seleção, importação, dados ausentes e responsividade da Central de Prospecção.

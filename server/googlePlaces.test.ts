@@ -9,6 +9,9 @@ describe("Google Places normalization", () => {
     expect(GOOGLE_PLACES_FIELD_MASK).toContain("places.websiteUri");
     expect(GOOGLE_PLACES_FIELD_MASK).toContain("places.googleMapsUri");
     expect(GOOGLE_PLACES_FIELD_MASK).toContain("places.nationalPhoneNumber");
+    expect(GOOGLE_PLACES_FIELD_MASK).toContain("places.internationalPhoneNumber");
+    expect(GOOGLE_PLACES_FIELD_MASK).toContain("places.rating");
+    expect(GOOGLE_PLACES_FIELD_MASK).toContain("places.userRatingCount");
   });
 
   it("normaliza somente dados retornados pelo Places e preserva campos ausentes", () => {
@@ -21,6 +24,7 @@ describe("Google Places normalization", () => {
         { shortText: "SP", types: ["administrative_area_level_1", "political"] },
       ],
       nationalPhoneNumber: "(17) 3000-0000",
+      internationalPhoneNumber: "+55 17 3000-0000",
       googleMapsUri: "https://maps.google.com/?cid=example",
     })).toEqual({
       providerPlaceId: "ChIJ-example",
@@ -28,9 +32,11 @@ describe("Google Places normalization", () => {
       address: "Rua Exemplo, 123 - São José do Rio Preto - SP",
       city: "São José do Rio Preto",
       state: "SP",
-      phone: "(17) 3000-0000",
+      phone: "+55 17 3000-0000",
       website: undefined,
       googleMapsUrl: "https://maps.google.com/?cid=example",
+      rating: undefined,
+      reviewCount: undefined,
     });
   });
 
@@ -42,10 +48,10 @@ describe("Google Places normalization", () => {
     const fetcher = vi.fn(async (_url: string, init?: RequestInit) => {
       expect(init?.method).toBe("POST");
       expect(init?.headers).toMatchObject({ "X-Goog-Api-Key": "server-only-key", "X-Goog-FieldMask": GOOGLE_PLACES_FIELD_MASK });
-      expect(JSON.parse(String(init?.body))).toMatchObject({ textQuery: "salão de beleza em São José do Rio Preto, SP, Brasil", pageSize: 20 });
+      expect(JSON.parse(String(init?.body))).toMatchObject({ textQuery: "salão de beleza em Londres", pageSize: 20 });
       return new Response(JSON.stringify({ places: [{ id: "ChIJ-real", displayName: { text: "Salão Real" }, websiteUri: "https://salao.example" }] }), { status: 200 });
     });
-    await expect(searchGooglePlaces({ segment: "salão de beleza", city: "São José do Rio Preto", state: "SP", requestedResults: 50 }, "server-only-key", fetcher)).resolves.toMatchObject([{ providerPlaceId: "ChIJ-real", name: "Salão Real" }]);
+    await expect(searchGooglePlaces({ segment: "salão de beleza", city: "Londres", requestedResults: 50 }, "server-only-key", fetcher)).resolves.toMatchObject([{ providerPlaceId: "ChIJ-real", name: "Salão Real" }]);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 

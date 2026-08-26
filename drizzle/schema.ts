@@ -62,6 +62,8 @@ export const prospectingResults = mysqlTable("prospectingResults", {
   sourceLabel: varchar("sourceLabel", { length: 160 }).notNull(),
   provider: varchar("provider", { length: 40 }).notNull().default("demo"),
   providerPlaceId: varchar("providerPlaceId", { length: 255 }),
+  rating: decimal("rating", { precision: 3, scale: 1 }),
+  reviewCount: int("reviewCount"),
   opportunity: varchar("opportunity", { length: 20 }).notNull().default("media"),
   notes: text("notes"),
   importedCompanyId: int("importedCompanyId").references(() => companies.id, { onDelete: "set null" }),

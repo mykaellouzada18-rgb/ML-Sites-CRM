@@ -1,75 +1,108 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { trpc } from "@/lib/trpc";
-import { BRAZILIAN_STATES, PROSPECTING_CHANNEL_LABELS, PROSPECTING_CHANNELS, type ProspectingChannel } from "@shared/prospecting";
-import { Building2, Check, ChevronRight, CircleAlert, Clock3, ExternalLink, Globe2, Instagram, Landmark, Loader2, MapPinned, Plus, Search, Sparkles, Target, UsersRound } from "lucide-react";
+import { buildProspectingWhatsAppUrl } from "@shared/prospecting-whatsapp";
+import { ExternalLink, Instagram, Loader2, MapPin, MessageCircle, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-const quantityOptions = [25, 50, 100, 250] as const;
+type ProspectingResult = {
+  id: number;
+  name: string;
+  segment?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  phone?: string | null;
+  whatsapp?: string | null;
+  instagram?: string | null;
+  rating?: string | number | null;
+  reviewCount?: number | null;
+  importedAt?: Date | null;
+};
+
+function instagramUrl(value: string | null | undefined) {
+  if (!value?.trim()) return null;
+  const raw = value.trim();
+  return raw.startsWith("http") ? raw : `https://instagram.com/${raw.replace(/^@/, "")}`;
+}
 
 export default function Prospecting() {
   const utils = trpc.useUtils();
   const [segment, setSegment] = useState("");
   const [city, setCity] = useState("");
-  const [state, setState] = useState("SP");
-  const [sourceKeys, setSourceKeys] = useState<ProspectingChannel[]>(["google_maps"]);
-  const [prioritizeWithoutWebsite, setPrioritizeWithoutWebsite] = useState(true);
-  const [requestedResults, setRequestedResults] = useState<25 | 50 | 100 | 250>(50);
   const [searchData, setSearchData] = useState<any>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [importedIds, setImportedIds] = useState<number[]>([]);
-  const { data: history = [] } = trpc.crm.prospecting.history.useQuery();
+
   const search = trpc.crm.prospecting.search.useMutation({
-    onSuccess: data => { setSearchData(data); setSelectedIds(data?.results?.map((result: { id: number }) => result.id) ?? []); setImportedIds([]); void utils.crm.prospecting.history.invalidate(); },
+    onSuccess: data => {
+      setSearchData(data);
+      setSelectedIds(data?.results?.map((result: ProspectingResult) => result.id) ?? []);
+      setImportedIds([]);
+    },
     onError: error => toast.error(error.message),
   });
   const importResults = trpc.crm.prospecting.import.useMutation({
-    onSuccess: data => { toast.success(data.imported ? `${data.imported} empresa${data.imported > 1 ? "s" : ""} adicionada${data.imported > 1 ? "s" : ""} ao CRM.` : "Nenhuma nova empresa foi adicionada."); setImportedIds(current => [...current, ...selectedIds]); setSelectedIds([]); void utils.crm.prospecting.history.invalidate(); void utils.crm.companies.list.invalidate(); void utils.crm.leads.list.invalidate(); void utils.crm.pipeline.list.invalidate(); void utils.crm.dashboard.invalidate(); },
+    onSuccess: data => {
+      toast.success(data.imported ? `${data.imported} lead${data.imported === 1 ? " salvo" : "s salvos"} no CRM.` : "Nenhum lead novo foi salvo.");
+      setImportedIds(current => [...current, ...selectedIds]);
+      setSelectedIds([]);
+      void utils.crm.companies.list.invalidate();
+      void utils.crm.leads.list.invalidate();
+      void utils.crm.pipeline.list.invalidate();
+      void utils.crm.dashboard.invalidate();
+    },
     onError: error => toast.error(error.message),
   });
-  const results = searchData?.results ?? [];
-  const hasGoogleResults = results.some((result: any) => result.provider === "google_places");
-  const activeResults = results.filter((result: any) => !importedIds.includes(result.id) && !result.importedAt);
-  const metrics = useMemo(() => ({
-    total: results.length,
-    withoutWebsite: results.filter((result: any) => !result.website).length,
-    whatsapp: results.filter((result: any) => Boolean(result.whatsapp)).length,
-    instagram: results.filter((result: any) => Boolean(result.instagram)).length,
-    high: results.filter((result: any) => result.opportunity === "alta").length,
-  }), [results]);
-  const toggleSource = (key: ProspectingChannel) => setSourceKeys(current => current.includes(key) ? current.filter(source => source !== key) : [...current, key]);
-  const toggleResult = (id: number) => setSelectedIds(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
-  const doSearch = () => {
-    if (segment.trim().length < 2 || city.trim().length < 2) return toast.error("Informe o segmento e a cidade para iniciar a busca.");
-    if (!sourceKeys.length) return toast.error("Selecione pelo menos uma fonte de prospecção.");
-    search.mutate({ segment: segment.trim(), city: city.trim(), state, sourceKeys, prioritizeWithoutWebsite, requestedResults });
+
+  const results = (searchData?.results ?? []) as ProspectingResult[];
+  const activeResults = useMemo(() => results.filter(result => !importedIds.includes(result.id) && !result.importedAt), [results, importedIds]);
+  const selectedReady = selectedIds.filter(id => activeResults.some(result => result.id === id));
+  const runSearch = () => {
+    if (segment.trim().length < 2 || city.trim().length < 2) {
+      toast.error("Informe o segmento e a cidade para buscar empresas.");
+      return;
+    }
+    search.mutate({ segment: segment.trim(), city: city.trim() });
   };
-  const importsReady = selectedIds.filter(id => !importedIds.includes(id));
+  const toggleResult = (id: number) => setSelectedIds(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
+  const toggleAll = () => setSelectedIds(selectedReady.length === activeResults.length ? [] : activeResults.map(result => result.id));
 
-  return <div className="space-y-7 pb-10">
-    <header className="rounded-3xl border border-[#d4af6a]/20 bg-[radial-gradient(circle_at_top_right,_rgba(212,175,106,.17),transparent_44%),#181613] px-6 py-7 sm:px-8"><p className="text-xs font-bold uppercase tracking-[.18em] text-[#d4af6a]">Operação de crescimento</p><div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"><div><h1 className="font-serif text-3xl text-[#f7e8bf] sm:text-4xl">Central de Prospecção</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-stone-400">Encontre empresas, identifique oportunidades e alimente sua base comercial.</p></div><span className="inline-flex w-fit items-center gap-2 rounded-full border border-amber-300/15 bg-[#d4af6a]/10 px-3 py-1.5 text-xs font-semibold text-[#e7c277]"><Sparkles className="h-3.5 w-3.5" />Google Maps disponível</span></div></header>
+  return <div className="mx-auto max-w-6xl space-y-7 pb-10">
+    <header className="rounded-3xl border border-[#d4af6a]/20 bg-[radial-gradient(circle_at_top_right,_rgba(212,175,106,.16),transparent_46%),#181613] px-6 py-7 sm:px-8">
+      <p className="text-xs font-bold uppercase tracking-[.18em] text-[#d4af6a]">Central de Prospecção</p>
+      <h1 className="mt-3 font-serif text-3xl text-[#f7e8bf] sm:text-4xl">Buscar empresas</h1>
+      <p className="mt-2 max-w-xl text-sm leading-6 text-stone-400">Encontre empresas por segmento e cidade, inicie um contato manual e salve os leads que fizerem sentido.</p>
+      <form onSubmit={event => { event.preventDefault(); runSearch(); }} className="mt-6 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <div className="space-y-1.5"><Label className="sr-only" htmlFor="prospecting-segment">Segmento</Label><Input id="prospecting-segment" value={segment} onChange={event => setSegment(event.target.value)} placeholder="O que? Ex: restaurantes, dentistas, mercados" className="h-12 border-white/10 bg-black/15 text-stone-100 placeholder:text-stone-500" /></div>
+        <div className="space-y-1.5"><Label className="sr-only" htmlFor="prospecting-city">Cidade</Label><Input id="prospecting-city" value={city} onChange={event => setCity(event.target.value)} placeholder="Onde? Ex: Curitiba, Londres" className="h-12 border-white/10 bg-black/15 text-stone-100 placeholder:text-stone-500" /></div>
+        <Button type="submit" disabled={search.isPending} className="h-12 bg-[#d4af6a] px-7 text-[#17130d] hover:bg-[#ebc883]"><Search className="mr-2 h-4 w-4" />{search.isPending ? "Buscando..." : "Buscar"}</Button>
+      </form>
+    </header>
 
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_310px]">
-      <section className="rounded-3xl border border-white/[.08] bg-[#181613]/90 p-5 sm:p-6"><div className="mb-6 flex items-start gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#d4af6a]/10 text-[#e4bf76]"><Search className="h-4 w-4" /></span><div><h2 className="font-serif text-2xl text-stone-100">Configurar prospecção</h2><p className="mt-1 text-sm text-stone-500">Google Maps retorna empresas reais; as demais fontes permanecem demonstrativas nesta etapa.</p></div></div><div className="grid gap-4 md:grid-cols-2"><Field label="Segmento"><Input value={segment} onChange={event => setSegment(event.target.value)} placeholder="Ex.: Barbearia, Salão de Beleza, Restaurante..." className="crm-input" /></Field><Field label="Cidade"><Input value={city} onChange={event => setCity(event.target.value)} placeholder="Ex.: São José do Rio Preto" className="crm-input" /></Field><Field label="UF"><Select value={state} onValueChange={setState}><SelectTrigger className="crm-input"><SelectValue /></SelectTrigger><SelectContent>{BRAZILIAN_STATES.map(([code, name]) => <SelectItem value={code} key={code}>{code} — {name}</SelectItem>)}</SelectContent></Select></Field><Field label="Quantidade de resultados"><Select value={String(requestedResults)} onValueChange={value => setRequestedResults(Number(value) as typeof requestedResults)}><SelectTrigger className="crm-input"><SelectValue /></SelectTrigger><SelectContent>{quantityOptions.map(quantity => <SelectItem key={quantity} value={String(quantity)}>{quantity}</SelectItem>)}</SelectContent></Select></Field><div className="space-y-2 md:col-span-2"><Label>Fontes de prospecção</Label><div className="flex flex-wrap gap-2">{PROSPECTING_CHANNELS.map(key => <label key={key} className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm transition ${sourceKeys.includes(key) ? "border-[#d4af6a]/35 bg-[#d4af6a]/10 text-[#f0d397]" : "border-white/[.08] bg-white/[.02] text-stone-400 hover:border-white/20"}`}><input type="checkbox" className="sr-only" checked={sourceKeys.includes(key)} onChange={() => toggleSource(key)} /><span className={`grid h-4 w-4 place-items-center rounded border ${sourceKeys.includes(key) ? "border-[#d4af6a] bg-[#d4af6a] text-[#17130d]" : "border-white/20"}`}>{sourceKeys.includes(key) && <Check className="h-3 w-3" />}</span>{PROSPECTING_CHANNEL_LABELS[key]}</label>)}</div></div><label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/[.08] bg-white/[.02] p-4 text-sm text-stone-300 md:col-span-2"><input type="checkbox" checked={prioritizeWithoutWebsite} onChange={event => setPrioritizeWithoutWebsite(event.target.checked)} className="h-4 w-4 accent-[#d4af6a]" /><span><span className="block font-medium text-stone-100">Priorizar empresas sem site</span><span className="mt-0.5 block text-xs text-stone-500">Dê prioridade aos perfis com maior espaço para presença digital.</span></span></label><div className="md:col-span-2"><Button onClick={doSearch} disabled={search.isPending} className="w-full bg-[#d4af6a] text-[#17130d] hover:bg-[#ebc883] sm:w-auto"><Search className="mr-2 h-4 w-4" />{search.isPending ? "Buscando empresas..." : "Buscar empresas"}</Button></div></div></section>
-
-      <aside className="rounded-3xl border border-white/[.08] bg-[#181613]/90 p-5 sm:p-6"><div className="flex items-center gap-2"><Target className="h-4 w-4 text-[#d4af6a]" /><h2 className="font-serif text-xl text-stone-100">Resumo da prospecção</h2></div>{searchData ? <dl className="mt-5 space-y-3 text-sm"><SummaryRow label="Segmento pesquisado" value={searchData.segment} /><SummaryRow label="Cidade pesquisada" value={`${searchData.city}/${searchData.state}`} /><SummaryRow label="Fontes utilizadas" value={searchData.sourceKeys.map((key: ProspectingChannel) => PROSPECTING_CHANNEL_LABELS[key]).join(", ")} /><SummaryRow label="Total encontrado" value={String(searchData.totalFound)} /><SummaryRow label="Empresas sem site" value={String(searchData.withoutWebsiteCount)} /><SummaryRow label="Com WhatsApp" value={String(searchData.withWhatsappCount)} /><SummaryRow label="Com Instagram" value={String(searchData.withInstagramCount)} /><SummaryRow label="Empresas importadas" value={String(searchData.importedCount + importedIds.length)} /></dl> : <div className="mt-5 rounded-2xl border border-dashed border-white/[.12] p-5 text-sm leading-6 text-stone-500">Seu resumo aparecerá aqui após uma busca.</div>}</aside>
-    </div>
-
-      <section className="rounded-3xl border border-white/[.08] bg-[#181613]/90"><div className="flex flex-col gap-4 border-b border-white/[.08] px-5 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between"><div><div className="flex items-center gap-2"><h2 className="font-serif text-2xl text-stone-100">Resultados da prospecção</h2>{searchData && <span className="rounded-full border border-[#d4af6a]/20 bg-[#d4af6a]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[.12em] text-[#e6c076]">{hasGoogleResults ? "Dados reais" : "Demonstração"}</span>}</div><p className="mt-1 text-sm text-stone-500">{metrics.total} empresa{metrics.total === 1 ? "" : "s"} encontrada{metrics.total === 1 ? "" : "s"}</p></div><Button disabled={!importsReady.length || importResults.isPending} onClick={() => importResults.mutate({ resultIds: importsReady })} className="bg-white/[.08] text-stone-100 hover:bg-white/[.13]"><Plus className="mr-2 h-4 w-4" />{importResults.isPending ? "Importando..." : "Adicionar selecionadas ao CRM"}</Button></div>
-      <div className="grid gap-px border-b border-white/[.08] bg-white/[.08] sm:grid-cols-2 lg:grid-cols-5">{[{ label: "Empresas encontradas", value: metrics.total, icon: <Building2 /> }, { label: "Sem site", value: metrics.withoutWebsite, icon: <Globe2 /> }, { label: "Com WhatsApp", value: metrics.whatsapp, icon: <UsersRound /> }, { label: "Com Instagram", value: metrics.instagram, icon: <Instagram /> }, { label: "Novas oportunidades", value: metrics.high, icon: <Target /> }].map(metric => <div className="flex items-center gap-3 bg-[#181613] px-5 py-4" key={metric.label}><span className="text-[#d4af6a] [&>svg]:h-4 [&>svg]:w-4">{metric.icon}</span><div><p className="text-[10px] font-bold uppercase tracking-[.12em] text-stone-600">{metric.label}</p><p className="mt-1 font-serif text-xl text-stone-100">{metric.value}</p></div></div>)}</div>
-      {search.isPending ? <div className="grid min-h-72 place-items-center p-8 text-center"><div><Loader2 className="mx-auto h-7 w-7 animate-spin text-[#d4af6a]" /><p className="mt-4 font-medium text-stone-200">Consultando empresas...</p><p className="mt-1 text-sm text-stone-500">A fonte Google Maps é consultada com segurança pelo servidor.</p></div></div> : !searchData ? <EmptyResults /> : <ResultsTable results={results} selectedIds={selectedIds} importedIds={importedIds} onToggle={toggleResult} onToggleAll={() => setSelectedIds(selectedIds.length === activeResults.length ? [] : activeResults.map((result: any) => result.id))} onImport={id => importResults.mutate({ resultIds: [id] })} importing={importResults.isPending} />}
-    </section>
-
-    <section className="rounded-3xl border border-white/[.08] bg-[#181613]/90 p-5 sm:p-6"><div className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-[#d4af6a]" /><h2 className="font-serif text-2xl text-stone-100">Histórico de pesquisas</h2></div>{history.length ? <div className="mt-5 overflow-x-auto"><table className="min-w-[760px] w-full text-left text-sm"><thead className="border-b border-white/[.08] text-[10px] font-bold uppercase tracking-[.12em] text-stone-600"><tr><th className="pb-3">Data</th><th className="pb-3">Segmento</th><th className="pb-3">Cidade</th><th className="pb-3">Fontes</th><th className="pb-3">Encontradas</th><th className="pb-3">Importadas</th></tr></thead><tbody>{history.map(item => <tr key={item.id} className="border-b border-white/[.05] text-stone-400"><td className="py-4">{new Date(item.createdAt).toLocaleDateString("pt-BR")}</td><td className="py-4 font-medium text-stone-200">{item.segment}</td><td className="py-4">{item.city}/{item.state}</td><td className="py-4">{item.sourceKeys.map((key: ProspectingChannel) => PROSPECTING_CHANNEL_LABELS[key]).join(", ")}</td><td className="py-4">{item.totalFound}</td><td className="py-4 text-[#e4bf76]">{item.importedCount}</td></tr>)}</tbody></table></div> : <p className="mt-5 text-sm text-stone-500">Nenhuma pesquisa foi realizada ainda.</p>}</section>
+    {search.isPending ? <LoadingResults /> : !searchData ? <EmptyState /> : <section className="overflow-hidden rounded-3xl border border-white/[.08] bg-[#181613]/90">
+      <div className="flex flex-col gap-4 border-b border-white/[.08] px-5 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+        <div><h2 className="font-serif text-2xl text-stone-100">{results.length} resultado{results.length === 1 ? "" : "s"}</h2><p className="mt-1 text-sm text-stone-500">{segment} em {city}</p></div>
+        <div className="flex flex-wrap items-center gap-3"><button type="button" onClick={toggleAll} className="text-sm font-medium text-[#e4bf76] hover:text-[#f5d89a]">{selectedReady.length === activeResults.length && activeResults.length ? "Desmarcar todos" : "Selecionar todos"}</button><span className="text-sm text-stone-400">{selectedReady.length} de {activeResults.length} selecionada{activeResults.length === 1 ? "" : "s"}</span><Button disabled={!selectedReady.length || importResults.isPending} onClick={() => importResults.mutate({ resultIds: selectedReady })} className="bg-[#d4af6a] text-[#17130d] hover:bg-[#ebc883]">{importResults.isPending ? "Salvando..." : `Salvar ${selectedReady.length} lead${selectedReady.length === 1 ? "" : "s"}`}</Button></div>
+      </div>
+      {results.length ? <div className="grid gap-4 p-5 sm:p-6 lg:grid-cols-2">{results.map(result => <ProspectingCard key={result.id} result={result} selected={selectedReady.includes(result.id)} imported={importedIds.includes(result.id) || Boolean(result.importedAt)} onToggle={() => toggleResult(result.id)} />)}</div> : <div className="p-10 text-center"><p className="font-medium text-stone-200">Nenhuma empresa encontrada.</p><p className="mt-2 text-sm text-stone-500">Tente um segmento ou cidade diferente.</p></div>}
+    </section>}
   </div>;
 }
 
-function ResultsTable({ results, selectedIds, importedIds, onToggle, onToggleAll, onImport, importing }: { results: any[]; selectedIds: number[]; importedIds: number[]; onToggle: (id: number) => void; onToggleAll: () => void; onImport: (id: number) => void; importing: boolean }) { const active = results.filter(result => !importedIds.includes(result.id) && !result.importedAt); return <div className="overflow-x-auto"><table className="min-w-[1200px] w-full text-left text-sm"><thead className="border-b border-white/[.08] bg-white/[.015] text-[10px] font-bold uppercase tracking-[.12em] text-stone-600"><tr><th className="px-5 py-4"><input type="checkbox" aria-label="Selecionar todos os resultados" checked={active.length > 0 && selectedIds.length === active.length} onChange={onToggleAll} className="accent-[#d4af6a]" /></th><th className="px-3 py-4">Empresa</th><th className="px-3 py-4">Segmento</th><th className="px-3 py-4">Cidade</th><th className="px-3 py-4">Telefone</th><th className="px-3 py-4">WhatsApp</th><th className="px-3 py-4">Instagram</th><th className="px-3 py-4">Site</th><th className="px-3 py-4">Fonte</th><th className="px-3 py-4">Presença digital</th><th className="px-3 py-4">Oportunidade</th><th className="px-5 py-4" /></tr></thead><tbody>{results.map(result => { const imported = importedIds.includes(result.id) || Boolean(result.importedAt); return <tr key={result.id} className="border-b border-white/[.05] text-stone-400"><td className="px-5 py-4"><input type="checkbox" aria-label={`Selecionar ${result.name}`} disabled={imported} checked={!imported && selectedIds.includes(result.id)} onChange={() => onToggle(result.id)} className="accent-[#d4af6a]" /></td><td className="px-3 py-4"><p className="font-medium text-stone-200">{result.name}</p><p className="mt-1 text-[11px] text-[#d4af6a]">{result.provider === "google_places" ? "Google Maps" : "Dados de demonstração"}</p><p className="mt-1 max-w-64 truncate text-[11px] text-stone-500">{result.address || "Endereço não informado"}</p></td><td className="px-3 py-4">{result.segment || "Não informado"}</td><td className="px-3 py-4">{result.city && result.state ? `${result.city}/${result.state}` : "Não informado"}</td><td className="px-3 py-4">{result.phone || "Não informado"}</td><td className="px-3 py-4">{result.whatsapp || "Não informado"}</td><td className="px-3 py-4">{result.instagram || "Não informado"}</td><td className="px-3 py-4">{result.website ? <a href={result.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#e4bf76]"><Globe2 className="h-3.5 w-3.5" />Site</a> : "Não informado"}</td><td className="px-3 py-4"><span className="rounded-full bg-white/[.06] px-2 py-1 text-xs text-stone-300">{result.sourceLabel}</span></td><td className="px-3 py-4"><div className="flex flex-wrap gap-1">{!result.website ? <PresenceBadge label="Sem site" /> : <PresenceBadge label="Possui site" />}{result.instagram && <PresenceBadge label="Instagram" />}{result.whatsapp && <PresenceBadge label="WhatsApp" />}</div></td><td className="px-3 py-4"><OpportunityBadge value={result.opportunity} /></td><td className="px-5 py-4"><div className="flex items-center gap-2">{result.googleMapsUrl ? <a aria-label={`Ver detalhes de ${result.name}`} href={result.googleMapsUrl} target="_blank" rel="noreferrer" className="text-xs text-[#e4bf76] hover:text-[#f6dfad]">Ver detalhes</a> : <span className="text-xs text-stone-500">Não informado</span>}<Button size="sm" disabled={imported || importing} onClick={() => onImport(result.id)} className="h-8 bg-white/[.08] px-2.5 text-xs text-stone-100 hover:bg-white/[.13]">{imported ? "No CRM" : "Adicionar"}</Button></div></td></tr> })}</tbody></table></div>; }
-function Field({ label, children }: { label: string; children: React.ReactNode }) { return <div className="space-y-1.5"><Label>{label}</Label>{children}</div>; }
-function SummaryRow({ label, value }: { label: string; value: string }) { return <div className="flex items-start justify-between gap-4 border-b border-white/[.06] pb-3"><dt className="text-stone-500">{label}</dt><dd className="max-w-[58%] text-right font-medium text-stone-200">{value}</dd></div>; }
-function PresenceBadge({ label }: { label: string }) { return <span className="rounded-full border border-white/[.09] bg-white/[.035] px-2 py-0.5 text-[10px] font-semibold text-stone-300">{label}</span>; }
-function OpportunityBadge({ value }: { value: string }) { const styles = { alta: "border-emerald-400/20 bg-emerald-400/10 text-emerald-300", media: "border-amber-400/20 bg-amber-400/10 text-amber-300", baixa: "border-stone-400/20 bg-stone-400/10 text-stone-400" }; return <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold capitalize ${styles[value as keyof typeof styles] ?? styles.media}`}>{value}</span>; }
-function EmptyResults() { return <div className="grid min-h-72 place-items-center p-8 text-center"><div><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-white/[.08] bg-white/[.025] text-stone-500"><Landmark className="h-5 w-5" /></span><p className="mt-4 font-medium text-stone-200">Pronto para a primeira prospecção</p><p className="mt-2 max-w-sm text-sm leading-6 text-stone-500">Configure os critérios e execute uma busca para visualizar os resultados e selecionar empresas para o CRM.</p></div></div>; }
+function ProspectingCard({ result, selected, imported, onToggle }: { result: ProspectingResult; selected: boolean; imported: boolean; onToggle: () => void }) {
+  const instagram = instagramUrl(result.instagram);
+  const whatsapp = buildProspectingWhatsAppUrl(result.whatsapp || result.phone);
+  const rating = result.rating === null || result.rating === undefined ? null : Number(result.rating);
+  return <article className={`rounded-2xl border p-5 transition ${selected && !imported ? "border-[#d4af6a]/45 bg-[#d4af6a]/[.055]" : "border-white/[.08] bg-white/[.018]"}`}>
+    <div className="flex items-start gap-3"><input type="checkbox" aria-label={`Selecionar ${result.name}`} checked={selected} disabled={imported} onChange={onToggle} className="mt-1 h-4 w-4 shrink-0 accent-[#d4af6a] disabled:opacity-50" /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-base font-semibold leading-6 text-stone-100">{result.name}</h3><p className="mt-1 text-sm text-stone-400">{result.segment || "Segmento não informado"}{rating !== null ? <span className="ml-2 text-[#e8c477]">★ {rating.toFixed(1)}{result.reviewCount ? ` (${result.reviewCount})` : ""}</span> : null}</p></div>{imported && <span className="rounded-full bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.12em] text-emerald-200">Salvo no CRM</span>}</div>
+      <div className="mt-5 space-y-3 text-sm"><div className="flex gap-2 text-stone-400"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#d4af6a]" /><span>{result.address || [result.city, result.state].filter(Boolean).join(", ") || "Endereço não informado"}</span></div><p className="text-stone-300">{result.phone || "Telefone não informado"}</p><div>{instagram ? <a href={instagram} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-pink-200 hover:text-pink-100"><Instagram className="h-4 w-4" />Instagram<ExternalLink className="h-3.5 w-3.5" /></a> : <span className="text-xs text-stone-500">Instagram indisponível</span>}</div></div>
+      <div className="mt-5">{whatsapp ? <Button asChild className="w-full bg-emerald-500 text-emerald-950 hover:bg-emerald-400"><a href={whatsapp} target="_blank" rel="noreferrer"><MessageCircle className="mr-2 h-4 w-4" />WhatsApp</a></Button> : <p className="text-xs text-stone-500">WhatsApp indisponível</p>}</div>
+    </div></div>
+  </article>;
+}
+
+function LoadingResults() { return <section className="grid min-h-80 place-items-center rounded-3xl border border-white/[.08] bg-[#181613]/90 p-8 text-center"><div><Loader2 className="mx-auto h-7 w-7 animate-spin text-[#d4af6a]" /><p className="mt-4 font-medium text-stone-200">Buscando empresas...</p><p className="mt-1 text-sm text-stone-500">Consultando resultados para a cidade informada.</p></div></section>; }
+function EmptyState() { return <section className="grid min-h-80 place-items-center rounded-3xl border border-dashed border-white/[.12] bg-[#181613]/60 p-8 text-center"><div><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-[#d4af6a]/20 bg-[#d4af6a]/8 text-[#d4af6a]"><Search className="h-5 w-5" /></span><p className="mt-4 font-medium text-stone-200">Pronto para buscar empresas</p><p className="mt-2 max-w-sm text-sm leading-6 text-stone-500">Digite o segmento e a cidade para começar uma prospecção nacional ou internacional.</p></div></section>; }
