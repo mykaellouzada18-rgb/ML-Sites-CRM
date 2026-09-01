@@ -1,12 +1,13 @@
 /*
- * Design system reminder: Editorial de Gabinete — marinho quase preto, dourado fosco,
- * tipografia Cormorant Garamond + Manrope, composição assimétrica e movimento discreto.
+ * Design system reminder: Editorial de Gabinete revisado — vídeo em primeiro plano,
+ * Poppins para títulos, Montserrat para interface, dourado reservado à marca e às ações.
  */
 import "./duarte.css";
 import { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
+import { FaWhatsapp } from "react-icons/fa";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -18,7 +19,6 @@ import {
   MapPin,
   Menu,
   Scale,
-  ShieldCheck,
   UsersRound,
   X,
 } from "lucide-react";
@@ -32,9 +32,8 @@ const ASSETS = {
   mark: "/manus-storage/duarte-scale-mark_385bc2e9.png",
 };
 
-// O prompt mencionou um vídeo fornecido, mas nenhum arquivo de vídeo está disponível nesta versão.
-// O elemento abaixo aceita o arquivo real assim que for disponibilizado, usando o poster como fallback.
-const HERO_VIDEO_SRC = "";
+// O vídeo enviado pelo usuário é o plano principal da Hero; a imagem gerada permanece como poster/fallback.
+const HERO_VIDEO_SRC = "/manus-storage/8061655-uhd_3840_2160_25fps_eb09ebbc.mp4";
 
 const navItems = [
   { label: "Início", href: "#inicio" },
@@ -46,25 +45,21 @@ const navItems = [
 
 const practiceAreas = [
   {
-    index: "01",
     title: "Direito do Trabalho — Empregado",
     description: "Orientação e defesa nas relações de trabalho.",
     icon: UsersRound,
   },
   {
-    index: "02",
     title: "Direito do Trabalho — Patronal/Empresarial",
     description: "Atuação jurídica para empresas e empregadores.",
     icon: BriefcaseBusiness,
   },
   {
-    index: "03",
     title: "Direito Civil e de Família",
     description: "Soluções para relações civis e familiares.",
     icon: Scale,
   },
   {
-    index: "04",
     title: "Direito Penal — Crime e Execução de Pena",
     description: "Defesa técnica em questões criminais e execução de pena.",
     icon: Gavel,
@@ -241,9 +236,8 @@ export default function Home() {
         <div className="mobile-menu-inner">
           <span className="eyebrow">Navegação</span>
           <nav aria-label="Navegação mobile">
-            {navItems.map((item, index) => (
+            {navItems.map((item) => (
               <a key={item.href} href={item.href} onClick={(event) => goToAnchor(event, item.href)}>
-                <span>0{index + 1}</span>
                 {item.label}
               </a>
             ))}
@@ -261,8 +255,8 @@ export default function Home() {
         <section id="inicio" className="hero-section" aria-labelledby="hero-title">
           <div className="hero-media" aria-hidden="true">
             <div className="hero-still" style={{ backgroundImage: `url(${ASSETS.hero})` }} />
-            <video className="hero-video" autoPlay muted loop playsInline poster={ASSETS.hero}>
-              {HERO_VIDEO_SRC ? <source src={HERO_VIDEO_SRC} type="video/mp4" /> : null}
+            <video className="hero-video" autoPlay muted loop playsInline preload="metadata" poster={ASSETS.hero}>
+              <source src={HERO_VIDEO_SRC} type="video/mp4" />
             </video>
             <div className="hero-overlay" />
           </div>
@@ -270,7 +264,8 @@ export default function Home() {
           <div className="hero-content">
             <span className="eyebrow hero-kicker hero-reveal">Advocacia &amp; estratégia</span>
             <h1 id="hero-title" ref={heroTitleRef} className="hero-title">
-              ADVOCACIA DUARTE
+              <span className="hero-word hero-word-small">ADVOCACIA</span>
+              <span className="hero-word hero-word-large">DUARTE</span>
             </h1>
             <p className="hero-subtitle hero-reveal">Direito com clareza para decisões que importam.</p>
             <div className="hero-actions">
@@ -284,23 +279,18 @@ export default function Home() {
           </div>
           <div className="hero-rail hero-reveal" aria-hidden="true">
             <span>São José do Rio Preto</span>
-            <span className="hero-rail-line" />
             <span>Scroll para explorar</span>
           </div>
           <a className="hero-scroll-cue" href="#advocacia" onClick={(event) => goToAnchor(event, "#advocacia")} aria-label="Ir para a apresentação da advocacia">
-            <span>01</span>
             <ChevronDown size={16} strokeWidth={1.5} />
           </a>
         </section>
 
         <section id="advocacia" className="section presentation-section section-reveal" aria-labelledby="presentation-title">
-          <div className="section-index reveal">02 <span>/</span> A ADVOCACIA</div>
           <div className="presentation-grid">
             <figure className="presentation-visual presentation-photo reveal">
               <div className="image-frame">
                 <img src={ASSETS.desk} alt="Mesa de trabalho em um ambiente jurídico sóbrio" />
-                <span className="frame-corner frame-corner-top" />
-                <span className="frame-corner frame-corner-bottom" />
               </div>
               <figcaption>Imagem de apoio editorial</figcaption>
             </figure>
@@ -309,21 +299,15 @@ export default function Home() {
               <h2 id="presentation-title" className="display-title reveal">
                 Estratégia jurídica <em>com presença.</em>
               </h2>
-              <div className="gold-line reveal" />
               <blockquote className="quote reveal">
                 “Nossos advogados estão aqui para ajudá-lo em qualquer ramo do direito. Conte conosco para resolver seus problemas jurídicos com eficiência!”
               </blockquote>
-              <div className="presentation-signature reveal">
-                <span className="signature-rule" />
-                <span>Advocacia Duarte</span>
-              </div>
             </div>
           </div>
         </section>
 
         <section id="atuacao" className="section practice-section section-reveal" aria-labelledby="practice-title">
           <div className="section-heading-row">
-            <div className="section-index reveal">03 <span>/</span> ATUAÇÃO</div>
             <p className="section-note reveal">Uma leitura objetiva das frentes em que podemos ajudar.</p>
           </div>
           <div className="practice-intro">
@@ -339,9 +323,8 @@ export default function Home() {
             {practiceAreas.map((area) => {
               const Icon = area.icon;
               return (
-                <article key={area.index} className="practice-card">
+                <article key={area.title} className="practice-card">
                   <div className="practice-card-top">
-                    <span className="practice-index">{area.index}</span>
                     <Icon className="practice-icon" size={28} strokeWidth={1.15} />
                   </div>
                   <div className="practice-card-bottom">
@@ -360,7 +343,6 @@ export default function Home() {
         <section id="quem-sou-eu" className="section personal-section section-reveal" aria-labelledby="personal-title">
           <div className="personal-backdrop" aria-hidden="true" />
           <div className="personal-header reveal">
-            <div className="section-index">04 <span>/</span> QUEM SOU EU?</div>
             <span className="eyebrow">Uma presença à frente da prática</span>
           </div>
           <div className="personal-layout">
@@ -380,7 +362,6 @@ export default function Home() {
                 <img className="parallax-image" src={ASSETS.quietArchitecture} alt="Arquitetura em luz suave, imagem de apoio editorial" />
                 <span className="photo-caption">Imagem de apoio editorial</span>
               </div>
-              <span className="personal-mark">UD</span>
             </figure>
           </div>
         </section>
@@ -388,7 +369,6 @@ export default function Home() {
         <section id="atendimento" className="cta-section section-reveal" aria-labelledby="cta-title">
           <div className="cta-rule reveal" />
           <div className="cta-copy">
-            <span className="section-index reveal">05 <span>/</span> ATENDIMENTO</span>
             <h2 id="cta-title" className="display-title reveal">
               O próximo passo <em>começa aqui.</em>
             </h2>
@@ -402,7 +382,6 @@ export default function Home() {
         </section>
 
         <section id="contato" className="section contact-section section-reveal" aria-labelledby="contact-title">
-          <div className="section-index reveal">06 <span>/</span> CONTATO</div>
           <div className="contact-grid">
             <div className="contact-heading">
               <span className="eyebrow reveal">Vamos conversar</span>
@@ -437,6 +416,11 @@ export default function Home() {
           </div>
         </section>
       </main>
+
+      <a className="floating-whatsapp" href="https://wa.me/5517991625203" target="_blank" rel="noreferrer" aria-label="Falar pelo WhatsApp">
+        <FaWhatsapp size={21} aria-hidden="true" />
+        <span>WhatsApp</span>
+      </a>
 
       <footer className="site-footer">
         <a href="#inicio" className="footer-brand" onClick={(event) => goToAnchor(event, "#inicio")}>

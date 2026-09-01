@@ -201,3 +201,12 @@
 - [x] Auditar a estratégia atual de busca e definir consultas amplas para encontrar até 60 empresas reais sem website.
 - [x] Implementar expansão de consultas, filtragem obrigatória sem website e deduplicação até 60 resultados.
 - [x] Validar limites de API, custo, testes, build e preservação da interface de Prospecção.
+
+## Revisão da landing page Advocacia Duarte
+- [x] Remover números e ornamentos dourados decorativos das seções, incluindo molduras e badge UD.
+- [x] Inserir o vídeo fornecido como background real da Hero, com fallback e configurações de autoplay/muted/loop.
+- [x] Ajustar a marca da Hero para ADVOCACIA menor em branco e DUARTE maior em dourado, centralizada e legível.
+- [x] Trocar títulos para Poppins e demais textos para Montserrat.
+- [x] Atualizar cards para um modelo premium animado coerente com a paleta.
+- [x] Adicionar botão flutuante de WhatsApp com ícone e validar responsividade.
+- [x] Validar build, preview desktop/mobile e rotas administrativas antes de sincronizar.
