@@ -190,3 +190,9 @@
 - [x] Apresentar a causa exata e o plano de correção antes de modificar a configuração de deploy.
 - [x] Corrigir o deploy do Vercel para executar a aplicação React, Express e tRPC sem servir arquivos-fonte.
 - [x] Validar a correção localmente, salvar checkpoint e sincronizar o ajuste à branch main do GitHub.
+- [ ] Inspecionar o botão Entrar no CRM, as rotas e o fluxo OAuth no ambiente de produção.
+- [ ] Corrigir exclusivamente a falha que impede a ação de acesso ao CRM no Vercel.
+- [ ] Validar o clique, a navegação, a autenticação, o build e os testes sem alterar outros módulos.
+- [ ] Salvar e sincronizar a correção do acesso à branch main para novo deployment no Vercel.
+- [ ] Mapear e orientar a configuração segura das variáveis obrigatórias para autenticação e banco no Vercel.
+- [ ] Classificar para o Vercel a origem existente, a necessidade de criação e o ambiente de cada variável do CRM.
