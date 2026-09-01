@@ -31,7 +31,7 @@ import { trpc } from "@/lib/trpc";
 import { formatDate } from "@/lib/crm-format";
 
 const menuItems = [
-  { icon: LayoutDashboard, label: "Visão geral", path: "/" },
+  { icon: LayoutDashboard, label: "Visão geral", path: "/dashboard" },
   { icon: Search, label: "Prospecção", path: "/prospeccao" },
   { icon: Building2, label: "Empresas", path: "/leads" },
   { icon: Workflow, label: "Pipeline", path: "/pipeline" },

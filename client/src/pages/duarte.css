@@ -1,0 +1,1344 @@
+.duarte-site {
+  --ink: #0d1116;
+  --ink-soft: #151b21;
+  --ink-deep: #090c10;
+  --paper: #f4f0e8;
+  --paper-muted: #cbc6bb;
+  --gold: #c6a46a;
+  --gold-light: #ddc38e;
+  --gold-dark: #8c6b3e;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  min-height: 100vh;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: "Manrope", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.duarte-site *, .duarte-site *::before, .duarte-site *::after { box-sizing: border-box; }
+.duarte-site ::selection { background: var(--gold); color: var(--ink); }
+.duarte-site a, .duarte-site button { color: inherit; }
+.duarte-site a { text-decoration: none; }
+.duarte-site button { border: 0; font: inherit; }
+
+.duarte-site {
+  overflow: clip;
+  background: var(--ink);
+}
+
+.duarte-site .site-header {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  width: 100%;
+  padding: 24px clamp(22px, 4.6vw, 72px);
+  border-bottom: 1px solid transparent;
+  transition: background-color 450ms var(--ease-out), border-color 450ms var(--ease-out), padding 450ms var(--ease-out);
+}
+
+.duarte-site .site-header-scrolled {
+  padding-top: 17px;
+  padding-bottom: 17px;
+  border-color: rgba(198, 164, 106, 0.16);
+  background: rgba(9, 12, 16, 0.94);
+  backdrop-filter: blur(14px);
+}
+
+.duarte-site .brand-lockup,
+.duarte-site .footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+}
+
+.duarte-site .brand-mark {
+  display: block;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  filter: sepia(0.1) saturate(0.9);
+}
+
+.duarte-site .brand-name {
+  display: grid;
+  gap: 0;
+  line-height: 0.88;
+  letter-spacing: 0.16em;
+  color: var(--paper);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.duarte-site .brand-name strong {
+  color: var(--gold);
+  font-family: "Cormorant Garamond", serif;
+  font-size: 23px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  line-height: 0.82;
+}
+
+.duarte-site .desktop-nav {
+  display: flex;
+  justify-content: center;
+  gap: clamp(18px, 2.5vw, 42px);
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.duarte-site .desktop-nav a,
+.duarte-site .header-whatsapp {
+  position: relative;
+  color: rgba(244, 240, 232, 0.72);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  transition: color 220ms var(--ease-out);
+}
+
+.duarte-site .desktop-nav a::after,
+.duarte-site .header-whatsapp::after {
+  position: absolute;
+  bottom: -7px;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: var(--gold);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 260ms var(--ease-out);
+}
+
+.duarte-site .desktop-nav a:hover,
+.duarte-site .header-whatsapp:hover {
+  color: var(--paper);
+}
+
+.duarte-site .desktop-nav a:hover::after,
+.duarte-site .header-whatsapp:hover::after {
+  transform: scaleX(1);
+}
+
+.duarte-site .header-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  justify-self: end;
+  color: var(--gold-light);
+}
+
+.duarte-site .menu-toggle {
+  display: none;
+  width: 42px;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--paper);
+}
+
+.duarte-site .mobile-menu {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  display: none;
+  background: var(--ink-deep);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-10px);
+  transition: opacity 250ms var(--ease-out), transform 350ms var(--ease-out);
+}
+
+.duarte-site .mobile-menu-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.duarte-site .mobile-menu-inner {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  padding: 100px 28px 30px;
+}
+
+.duarte-site .mobile-menu nav {
+  display: grid;
+  margin-top: 24px;
+}
+
+.duarte-site .mobile-menu nav a {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  padding: 17px 0;
+  border-bottom: 1px solid rgba(198, 164, 106, 0.16);
+  color: var(--paper);
+  font-family: "Cormorant Garamond", serif;
+  font-size: 36px;
+  line-height: 0.95;
+}
+
+.duarte-site .mobile-menu nav a span {
+  color: var(--gold);
+  font-family: "Manrope", sans-serif;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+}
+
+.duarte-site .mobile-menu-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: auto;
+  color: var(--paper-muted);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.duarte-site .mobile-menu-footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--gold-light);
+  text-align: right;
+}
+
+.duarte-site .hero-section {
+  position: relative;
+  display: flex;
+  min-height: 100svh;
+  align-items: center;
+  isolation: isolate;
+  padding: 160px clamp(22px, 9vw, 150px) 100px;
+}
+
+.duarte-site .hero-media,
+.duarte-site .hero-still,
+.duarte-site .hero-video,
+.duarte-site .hero-overlay,
+.duarte-site .hero-grain {
+  position: absolute;
+  inset: 0;
+}
+
+.duarte-site .hero-media {
+  z-index: -3;
+  overflow: hidden;
+  background: var(--ink);
+}
+
+.duarte-site .hero-still {
+  background-position: center;
+  background-size: cover;
+  transform: scale(1.03);
+}
+
+.duarte-site .hero-video {
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+
+.duarte-site .hero-overlay {
+  z-index: 2;
+  background: linear-gradient(90deg, rgba(7, 10, 13, 0.82) 0%, rgba(7, 10, 13, 0.68) 46%, rgba(7, 10, 13, 0.76) 100%), linear-gradient(180deg, rgba(7, 10, 13, 0.35) 0%, rgba(7, 10, 13, 0.12) 46%, rgba(7, 10, 13, 0.86) 100%);
+}
+
+.duarte-site .hero-grain {
+  z-index: -1;
+  opacity: 0.1;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  mix-blend-mode: screen;
+}
+
+.duarte-site .hero-content {
+  width: min(850px, 100%);
+  margin-top: 3vh;
+}
+
+.duarte-site .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--gold-light);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.duarte-site .eyebrow::before {
+  display: block;
+  width: 24px;
+  height: 1px;
+  background: currentColor;
+  content: "";
+}
+
+.duarte-site .hero-title {
+  max-width: 900px;
+  margin: 20px 0 0 -0.08em;
+  color: var(--paper);
+  font-family: "Cormorant Garamond", serif;
+  font-size: clamp(4.6rem, 11vw, 10.7rem);
+  font-weight: 500;
+  letter-spacing: -0.065em;
+  line-height: 0.8;
+  overflow: hidden;
+}
+
+.duarte-site .hero-line {
+  display: block;
+  padding-bottom: 0.1em;
+  overflow: hidden;
+}
+
+.duarte-site .hero-subtitle {
+  max-width: 330px;
+  margin: 31px 0 0 5px;
+  color: rgba(244, 240, 232, 0.74);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  line-height: 1.7;
+}
+
+.duarte-site .hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 36px 0 0 5px;
+}
+
+.duarte-site .button {
+  display: inline-flex;
+  min-height: 49px;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition: color 220ms var(--ease-out), background-color 220ms var(--ease-out), border-color 220ms var(--ease-out), transform 160ms var(--ease-out);
+}
+
+.duarte-site .button:active {
+  transform: scale(0.97);
+}
+
+.duarte-site .button-gold {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.duarte-site .button-gold:hover {
+  background: var(--gold-light);
+}
+
+.duarte-site .button-line {
+  border-color: rgba(244, 240, 232, 0.42);
+  color: var(--paper);
+}
+
+.duarte-site .button-line:hover {
+  border-color: var(--gold);
+  color: var(--gold-light);
+}
+
+.duarte-site .hero-rail {
+  position: absolute;
+  right: clamp(22px, 4.6vw, 72px);
+  bottom: 112px;
+  display: grid;
+  gap: 13px;
+  justify-items: end;
+  color: rgba(244, 240, 232, 0.56);
+  font-size: 9px;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+}
+
+.duarte-site .hero-rail-line {
+  width: 1px;
+  height: 68px;
+  background: var(--gold);
+  opacity: 0.8;
+}
+
+.duarte-site .hero-scroll-cue {
+  position: absolute;
+  bottom: 31px;
+  left: clamp(22px, 4.6vw, 72px);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--gold-light);
+  font-size: 9px;
+  letter-spacing: 0.15em;
+}
+
+.duarte-site .hero-scroll-cue::after {
+  display: block;
+  width: 54px;
+  height: 1px;
+  background: rgba(198, 164, 106, 0.55);
+  content: "";
+}
+
+.duarte-site .section {
+  position: relative;
+  padding: clamp(92px, 12vw, 180px) clamp(22px, 9vw, 150px);
+}
+
+.duarte-site .section-index {
+  color: var(--gold);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+}
+
+.duarte-site .section-index span {
+  margin: 0 5px;
+  color: rgba(198, 164, 106, 0.46);
+}
+
+.duarte-site .display-title {
+  margin: 17px 0 0;
+  color: var(--paper);
+  font-family: "Cormorant Garamond", serif;
+  font-size: clamp(3.45rem, 6.8vw, 7rem);
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  line-height: 0.88;
+}
+
+.duarte-site .display-title em {
+  color: var(--gold-light);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.duarte-site .presentation-section {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.duarte-site .presentation-section .section-index {
+  color: var(--gold-dark);
+}
+
+.duarte-site .presentation-section .section-index span {
+  color: rgba(140, 107, 62, 0.45);
+}
+
+.duarte-site .presentation-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.86fr) minmax(360px, 1.14fr);
+  gap: clamp(58px, 10vw, 160px);
+  align-items: center;
+  max-width: 1290px;
+  margin: clamp(52px, 8vw, 106px) auto 0;
+}
+
+.duarte-site .presentation-visual {
+  margin: 0;
+}
+
+.duarte-site .image-frame {
+  position: relative;
+  padding: 0 0 27px 27px;
+}
+
+.duarte-site .image-frame::before {
+  position: absolute;
+  inset: 27px 27px 0 0;
+  border: 1px solid rgba(140, 107, 62, 0.42);
+  content: "";
+}
+
+.duarte-site .image-frame img {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 0.86;
+  object-fit: cover;
+  filter: saturate(0.73) contrast(1.06);
+}
+
+.duarte-site .frame-corner {
+  position: absolute;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  border-color: var(--gold);
+}
+
+.duarte-site .frame-corner-top {
+  top: 17px;
+  right: 17px;
+  border-top: 1px solid;
+  border-right: 1px solid;
+}
+
+.duarte-site .frame-corner-bottom {
+  bottom: 17px;
+  left: 17px;
+  border-bottom: 1px solid;
+  border-left: 1px solid;
+}
+
+.duarte-site .presentation-visual figcaption,
+.duarte-site .photo-caption {
+  display: block;
+  margin: 14px 0 0 28px;
+  color: rgba(13, 17, 22, 0.55);
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.duarte-site .presentation-copy {
+  max-width: 645px;
+  padding-bottom: 2px;
+}
+
+.duarte-site .presentation-section .display-title {
+  color: var(--ink);
+  max-width: 620px;
+}
+
+.duarte-site .presentation-section .display-title em {
+  color: var(--gold-dark);
+}
+
+.duarte-site .gold-line {
+  width: min(170px, 45%);
+  height: 1px;
+  margin: 40px 0 28px;
+  background: var(--gold-dark);
+}
+
+.duarte-site .quote {
+  max-width: 570px;
+  margin: 0;
+  color: rgba(13, 17, 22, 0.76);
+  font-family: "Cormorant Garamond", serif;
+  font-size: clamp(1.7rem, 2.5vw, 2.5rem);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+.duarte-site .presentation-signature {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-top: 48px;
+  color: var(--gold-dark);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.duarte-site .signature-rule {
+  width: 36px;
+  height: 1px;
+  background: currentColor;
+}
+
+.duarte-site .practice-section {
+  background: var(--ink-soft);
+}
+
+.duarte-site .section-heading-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 32px;
+  align-items: end;
+}
+
+.duarte-site .section-note {
+  max-width: 240px;
+  margin: 0;
+  color: var(--paper-muted);
+  font-size: 11px;
+  line-height: 1.7;
+  text-align: right;
+}
+
+.duarte-site .practice-intro {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 40px;
+  max-width: 1290px;
+  margin: 58px auto 66px;
+}
+
+.duarte-site .practice-lead {
+  max-width: 205px;
+  margin: 0 5% 8px 0;
+  color: rgba(244, 240, 232, 0.6);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.duarte-site .practice-grid {
+  display: grid;
+  grid-template-columns: 1.08fr 0.96fr 0.96fr 1.08fr;
+  max-width: 1290px;
+  margin: 0 auto;
+  border-top: 1px solid rgba(198, 164, 106, 0.26);
+  border-left: 1px solid rgba(198, 164, 106, 0.14);
+}
+
+.duarte-site .practice-card {
+  position: relative;
+  display: flex;
+  min-height: 350px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px 25px 28px;
+  border-right: 1px solid rgba(198, 164, 106, 0.14);
+  border-bottom: 1px solid rgba(198, 164, 106, 0.14);
+  background: rgba(13, 17, 22, 0.2);
+  transition: background-color 360ms var(--ease-out), transform 360ms var(--ease-out), border-color 360ms var(--ease-out);
+}
+
+.duarte-site .practice-card::after {
+  position: absolute;
+  right: 25px;
+  bottom: 0;
+  left: 25px;
+  height: 1px;
+  background: var(--gold);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 420ms var(--ease-out);
+}
+
+.duarte-site .practice-card:nth-child(2) {
+  margin-top: 24px;
+}
+
+.duarte-site .practice-card:nth-child(3) {
+  margin-top: -10px;
+}
+
+.duarte-site .practice-card:hover {
+  z-index: 1;
+  border-color: rgba(198, 164, 106, 0.5);
+  background: rgba(198, 164, 106, 0.06);
+  transform: translateY(-7px);
+}
+
+.duarte-site .practice-card:hover::after {
+  transform: scaleX(1);
+}
+
+.duarte-site .practice-card-top {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+}
+
+.duarte-site .practice-index {
+  color: var(--gold);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+}
+
+.duarte-site .practice-icon {
+  color: rgba(198, 164, 106, 0.7);
+  transition: color 320ms var(--ease-out), transform 320ms var(--ease-out);
+}
+
+.duarte-site .practice-card:hover .practice-icon {
+  color: var(--gold-light);
+  transform: translate(-2px, -2px);
+}
+
+.duarte-site .practice-card-bottom h3 {
+  max-width: 220px;
+  margin: 0;
+  color: var(--paper);
+  font-family: "Cormorant Garamond", serif;
+  font-size: clamp(1.55rem, 2.1vw, 2rem);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 0.98;
+}
+
+.duarte-site .practice-card-bottom p {
+  max-width: 200px;
+  margin: 15px 0 0;
+  color: rgba(244, 240, 232, 0.51);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.duarte-site .card-arrow {
+  display: flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 24px;
+  border: 1px solid rgba(198, 164, 106, 0.33);
+  color: var(--gold-light);
+  transition: background-color 250ms var(--ease-out), color 250ms var(--ease-out), border-color 250ms var(--ease-out);
+}
+
+.duarte-site .practice-card:hover .card-arrow {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.duarte-site .personal-section {
+  min-height: 840px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.duarte-site .personal-backdrop {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 35%;
+  height: 100%;
+  background: #eae5da;
+}
+
+.duarte-site .personal-header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 32px;
+  align-items: center;
+}
+
+.duarte-site .personal-section .section-index {
+  color: var(--gold-dark);
+}
+
+.duarte-site .personal-section .section-index span {
+  color: rgba(140, 107, 62, 0.45);
+}
+
+.duarte-site .personal-section .eyebrow {
+  color: var(--gold-dark);
+}
+
+.duarte-site .personal-layout {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(270px, 0.86fr) minmax(340px, 1.14fr);
+  gap: clamp(55px, 10vw, 160px);
+  align-items: center;
+  max-width: 1110px;
+  margin: 102px auto 0;
+}
+
+.duarte-site .personal-copy {
+  padding: 50px 0 40px;
+}
+
+.duarte-site .personal-section .display-title {
+  color: var(--ink);
+  font-size: clamp(4.7rem, 9vw, 9.2rem);
+  line-height: 0.72;
+}
+
+.duarte-site .personal-section .display-title em {
+  color: var(--gold-dark);
+}
+
+.duarte-site .personal-lead {
+  max-width: 280px;
+  margin: 43px 0 0;
+  color: rgba(13, 17, 22, 0.7);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.duarte-site .personal-record {
+  display: grid;
+  gap: 8px;
+  margin-top: 66px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(140, 107, 62, 0.42);
+}
+
+.duarte-site .record-label {
+  color: var(--gold-dark);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+}
+
+.duarte-site .personal-record strong {
+  color: var(--ink);
+  font-family: "Cormorant Garamond", serif;
+  font-size: 23px;
+  font-weight: 500;
+}
+
+.duarte-site .personal-note {
+  max-width: 220px;
+  margin: 30px 0 0;
+  color: rgba(13, 17, 22, 0.55);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.duarte-site .personal-photo {
+  position: relative;
+  margin: 0;
+  padding: 0 0 36px 36px;
+}
+
+.duarte-site .personal-photo-window {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 0.8;
+  background: var(--ink);
+}
+
+.duarte-site .personal-photo-window::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(198, 164, 106, 0.42);
+  content: "";
+  pointer-events: none;
+}
+
+.duarte-site .parallax-image {
+  display: block;
+  width: 100%;
+  height: 110%;
+  object-fit: cover;
+  filter: saturate(0.72) contrast(1.05);
+}
+
+.duarte-site .photo-caption {
+  position: absolute;
+  z-index: 2;
+  right: 18px;
+  bottom: 16px;
+  margin: 0;
+  color: rgba(244, 240, 232, 0.77);
+}
+
+.duarte-site .personal-mark {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  width: 70px;
+  height: 70px;
+  align-items: center;
+  justify-content: center;
+  background: var(--gold);
+  color: var(--ink);
+  font-family: "Cormorant Garamond", serif;
+  font-size: 27px;
+  font-weight: 600;
+  letter-spacing: -0.08em;
+}
+
+.duarte-site .cta-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(240px, 0.85fr);
+  gap: 70px;
+  align-items: end;
+  padding-top: clamp(85px, 11vw, 146px);
+  padding-bottom: clamp(85px, 11vw, 146px);
+  background: var(--ink-soft);
+  color: var(--paper);
+}
+
+.duarte-site .cta-rule {
+  position: absolute;
+  top: 0;
+  left: clamp(22px, 9vw, 150px);
+  width: calc(100% - clamp(44px, 18vw, 300px));
+  height: 1px;
+  background: rgba(198, 164, 106, 0.3);
+}
+
+.duarte-site .cta-section .section-index {
+  color: var(--gold);
+}
+
+.duarte-site .cta-section .section-index span {
+  color: rgba(140, 107, 62, 0.58);
+}
+
+.duarte-site .cta-section .display-title {
+  max-width: 720px;
+  color: var(--paper);
+  font-size: clamp(4rem, 7.4vw, 8rem);
+}
+
+.duarte-site .cta-section .display-title em {
+  color: var(--gold-light);
+}
+
+.duarte-site .cta-action {
+  justify-self: end;
+  width: min(100%, 290px);
+  padding-bottom: 7px;
+}
+
+.duarte-site .cta-action p {
+  margin: 0 0 26px;
+  color: var(--paper-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.duarte-site .cta-section .button-gold {
+  border: 1px solid var(--gold);
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.duarte-site .cta-section .button-gold:hover {
+  background: var(--gold-light);
+}
+
+.duarte-site .contact-section {
+  background: var(--ink);
+}
+
+.duarte-site .contact-grid {
+  display: grid;
+  grid-template-columns: 1fr 0.85fr;
+  gap: clamp(60px, 12vw, 190px);
+  max-width: 1120px;
+  margin: 85px auto 0;
+}
+
+.duarte-site .contact-heading .display-title {
+  font-size: clamp(4.3rem, 8vw, 8.5rem);
+}
+
+.duarte-site .contact-intro {
+  max-width: 235px;
+  margin: 34px 0 0 6px;
+  color: rgba(244, 240, 232, 0.55);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.duarte-site .contact-details {
+  align-self: end;
+}
+
+.duarte-site .contact-person {
+  display: grid;
+  gap: 3px;
+  padding-bottom: 23px;
+  border-bottom: 1px solid rgba(198, 164, 106, 0.28);
+}
+
+.duarte-site .contact-person strong {
+  color: var(--paper);
+  font-family: "Cormorant Garamond", serif;
+  font-size: 26px;
+  font-weight: 500;
+}
+
+.duarte-site .contact-person span {
+  color: var(--gold-light);
+  font-size: 10px;
+  letter-spacing: 0.11em;
+}
+
+.duarte-site .contact-list {
+  display: grid;
+}
+
+.duarte-site .contact-item {
+  display: grid;
+  grid-template-columns: 24px 1fr 18px;
+  gap: 14px;
+  align-items: center;
+  min-height: 85px;
+  border-bottom: 1px solid rgba(198, 164, 106, 0.16);
+  color: var(--paper-muted);
+  font-size: 11px;
+  line-height: 1.55;
+  transition: color 220ms var(--ease-out), padding 300ms var(--ease-out);
+}
+
+.duarte-site .contact-item svg:first-child,
+.duarte-site .contact-symbol {
+  color: var(--gold);
+}
+
+.duarte-site .contact-symbol {
+  display: flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--gold);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.duarte-site .contact-item svg:last-child {
+  color: rgba(198, 164, 106, 0.55);
+  transition: color 220ms var(--ease-out), transform 220ms var(--ease-out);
+}
+
+.duarte-site .contact-item:hover {
+  padding-left: 7px;
+  color: var(--paper);
+}
+
+.duarte-site .contact-item:hover svg:last-child {
+  color: var(--gold-light);
+  transform: translate(2px, -2px);
+}
+
+.duarte-site .site-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 26px clamp(22px, 4.6vw, 72px) 32px;
+  border-top: 1px solid rgba(198, 164, 106, 0.2);
+  background: var(--ink-deep);
+}
+
+.duarte-site .footer-brand .brand-mark {
+  width: 29px;
+  height: 29px;
+}
+
+.duarte-site .footer-center {
+  color: rgba(244, 240, 232, 0.4);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.duarte-site .footer-links {
+  display: flex;
+  gap: 18px;
+}
+
+.duarte-site .footer-links a {
+  display: flex;
+  color: rgba(244, 240, 232, 0.55);
+  transition: color 220ms var(--ease-out), transform 220ms var(--ease-out);
+}
+
+.duarte-site .footer-links a:hover {
+  color: var(--gold-light);
+  transform: translateY(-2px);
+}
+
+@media (max-width: 980px) {
+  .duarte-site .site-header {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .duarte-site .desktop-nav {
+    gap: 16px;
+  }
+
+  .duarte-site .desktop-nav a,
+  .duarte-site .header-whatsapp {
+    font-size: 8px;
+    letter-spacing: 0.09em;
+  }
+
+  .duarte-site .presentation-grid,
+  .duarte-site .personal-layout {
+    gap: 55px;
+  }
+
+  .duarte-site .practice-card {
+    min-height: 320px;
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .duarte-site .practice-card::after {
+    right: 18px;
+    left: 18px;
+  }
+}
+
+@media (max-width: 760px) {
+  .duarte-site .site-header {
+    grid-template-columns: auto 1fr auto;
+    padding: 18px 20px;
+  }
+
+  .duarte-site .site-header-scrolled {
+    padding-top: 14px;
+    padding-bottom: 14px;
+  }
+
+  .duarte-site .desktop-nav,
+  .duarte-site .header-whatsapp {
+    display: none;
+  }
+
+  .duarte-site .menu-toggle {
+    display: flex;
+    justify-self: end;
+  }
+
+  .duarte-site .mobile-menu {
+    display: block;
+  }
+
+  .duarte-site .brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+
+  .duarte-site .hero-section {
+    min-height: 760px;
+    padding: 145px 24px 100px;
+  }
+
+  .duarte-site .hero-content {
+    margin-top: 0;
+  }
+
+  .duarte-site .hero-title {
+    max-width: 350px;
+    margin-top: 22px;
+    font-size: clamp(4rem, 18vw, 6.4rem);
+    line-height: 0.83;
+  }
+
+  .duarte-site .hero-subtitle {
+    max-width: 260px;
+    margin-top: 28px;
+  }
+
+  .duarte-site .hero-actions {
+    align-items: stretch;
+    flex-direction: column;
+    width: min(100%, 285px);
+    margin-top: 30px;
+  }
+
+  .duarte-site .button {
+    width: 100%;
+  }
+
+  .duarte-site .hero-rail {
+    display: none;
+  }
+
+  .duarte-site .hero-scroll-cue {
+    bottom: 26px;
+    left: 24px;
+  }
+
+  .duarte-site .section {
+    padding-right: 24px;
+    padding-left: 24px;
+  }
+
+  .duarte-site .presentation-grid,
+  .duarte-site .personal-layout,
+  .duarte-site .contact-grid,
+  .duarte-site .cta-section {
+    grid-template-columns: 1fr;
+  }
+
+  .duarte-site .presentation-grid {
+    gap: 48px;
+    margin-top: 53px;
+  }
+
+  .duarte-site .presentation-copy {
+    padding-left: 0;
+  }
+
+  .duarte-site .presentation-section .display-title {
+    max-width: 330px;
+  }
+
+  .duarte-site .gold-line {
+    margin-top: 31px;
+  }
+
+  .duarte-site .quote {
+    font-size: 2rem;
+  }
+
+  .duarte-site .section-heading-row,
+  .duarte-site .practice-intro,
+  .duarte-site .personal-header {
+    display: block;
+  }
+
+  .duarte-site .section-note {
+    margin-top: 19px;
+    text-align: left;
+  }
+
+  .duarte-site .practice-intro {
+    margin-top: 45px;
+    margin-bottom: 41px;
+  }
+
+  .duarte-site .practice-lead {
+    margin: 26px 0 0;
+  }
+
+  .duarte-site .practice-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .duarte-site .practice-card {
+    min-height: 290px;
+  }
+
+  .duarte-site .practice-card:nth-child(2),
+  .duarte-site .practice-card:nth-child(3) {
+    margin-top: 0;
+  }
+
+  .duarte-site .personal-section {
+    min-height: 0;
+  }
+
+  .duarte-site .personal-backdrop {
+    width: 23%;
+  }
+
+  .duarte-site .personal-header .eyebrow {
+    margin-top: 22px;
+  }
+
+  .duarte-site .personal-layout {
+    gap: 42px;
+    margin-top: 56px;
+  }
+
+  .duarte-site .personal-copy {
+    padding: 0;
+  }
+
+  .duarte-site .personal-lead {
+    margin-top: 32px;
+  }
+
+  .duarte-site .personal-record {
+    max-width: 250px;
+    margin-top: 45px;
+  }
+
+  .duarte-site .personal-photo {
+    max-width: 470px;
+    margin-left: auto;
+  }
+
+  .duarte-site .cta-section {
+    gap: 47px;
+  }
+
+  .duarte-site .cta-rule {
+    left: 24px;
+    width: calc(100% - 48px);
+  }
+
+  .duarte-site .cta-action {
+    justify-self: start;
+  }
+
+  .duarte-site .contact-grid {
+    gap: 56px;
+    margin-top: 58px;
+  }
+
+  .duarte-site .contact-heading .display-title {
+    max-width: 360px;
+  }
+
+  .duarte-site .site-footer {
+    flex-wrap: wrap;
+  }
+
+  .duarte-site .footer-center {
+    order: 3;
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .duarte-site .practice-card {
+    min-height: 320px;
+    padding: 18px 15px 22px;
+  }
+
+  .duarte-site .practice-card::after {
+    right: 15px;
+    left: 15px;
+  }
+
+  .duarte-site .practice-card-bottom h3 {
+    font-size: 1.42rem;
+  }
+
+  .duarte-site .practice-card-bottom p {
+    font-size: 10px;
+  }
+
+  .duarte-site .personal-section .display-title {
+    font-size: 5.2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .duarte-site html {
+    scroll-behavior: auto;
+  }
+
+  .duarte-site *,
+  .duarte-site *::before,
+  .duarte-site *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
