@@ -94,7 +94,7 @@ export const crmRouter = router({
   prospecting: router({
     search: protectedProcedure.input(z.object({
       segment: z.string().min(2).max(160), city: z.string().min(2).max(120), state: z.string().max(120).optional(), sourceKeys: z.array(z.enum(PROSPECTING_CHANNELS)).min(1).optional(),
-      prioritizeWithoutWebsite: z.boolean().default(false), requestedResults: z.literal(500).default(500),
+      prioritizeWithoutWebsite: z.boolean().default(true), requestedResults: z.literal(60).default(60),
     })).mutation(({ ctx, input }) => db.runProspectingSearch(ctx.user.id, input)),
     get: protectedProcedure.input(z.object({ id: z.number().int().positive() })).query(({ ctx, input }) => db.getProspectingSearch(ctx.user.id, input.id)),
     history: protectedProcedure.query(({ ctx }) => db.listProspectingHistory(ctx.user.id)),

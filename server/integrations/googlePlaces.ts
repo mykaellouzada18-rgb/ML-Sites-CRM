@@ -12,7 +12,7 @@ export const GOOGLE_PLACES_FIELD_MASK = [
   "places.userRatingCount",
 ].join(",");
 
-export const PROSPECTING_RESULT_LIMIT = 500;
+export const PROSPECTING_RESULT_LIMIT = 60;
 
 export type GooglePlacesAddressComponent = {
   longText?: string;
@@ -85,8 +85,8 @@ export function normalizeGooglePlace(place: GooglePlacesPlace): NormalizedGoogle
 export function buildSearchAreas(center: Coordinates): SearchArea[] {
   const radius = 0.045;
   const areas: SearchArea[] = [];
-  for (const latitudeOffset of [-1, 0, 1]) {
-    for (const longitudeOffset of [-1, 0, 1]) {
+  for (const latitudeOffset of [-2, -1, 0, 1, 2]) {
+    for (const longitudeOffset of [-2, -1, 0, 1, 2]) {
       const latitude = center.lat + latitudeOffset * radius;
       const longitude = center.lng + longitudeOffset * radius;
       areas.push({
@@ -156,6 +156,7 @@ export async function searchGooglePlaces(input: GooglePlacesSearchInput, apiKey 
       for (const result of areaResults) {
         if (seenPlaceIds.has(result.providerPlaceId)) continue;
         seenPlaceIds.add(result.providerPlaceId);
+        if (result.website?.trim()) continue;
         uniqueResults.push(result);
         if (uniqueResults.length >= targetCount) break;
       }

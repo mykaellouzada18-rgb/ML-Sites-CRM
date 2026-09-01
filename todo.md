@@ -198,3 +198,6 @@
 - [x] Classificar para o Vercel a origem existente, a necessidade de criação e o ambiente de cada variável do CRM.
 - [x] Corrigir a prospecção para retornar somente empresas sem website quando o modo de prioridade sem site estiver ativo.
 - [x] Validar o filtro sem site, a deduplicação, a seleção, o salvamento e os links manuais sem alterar a interface.
+- [x] Auditar a estratégia atual de busca e definir consultas amplas para encontrar até 60 empresas reais sem website.
+- [x] Implementar expansão de consultas, filtragem obrigatória sem website e deduplicação até 60 resultados.
+- [x] Validar limites de API, custo, testes, build e preservação da interface de Prospecção.

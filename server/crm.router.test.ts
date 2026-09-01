@@ -53,18 +53,18 @@ describe("fluxos comerciais do roteador CRM", () => {
     expect(db.updateLead.mock.calls).toHaveLength(callsBefore);
   });
 
-  it("encaminha pesquisa real de até 500 empresas e a importação selecionada para a camada persistente", async () => {
+  it("encaminha pesquisa real de até 60 empresas sem website e a importação selecionada para a camada persistente", async () => {
     const caller = crmRouter.createCaller(createContext());
-    await expect(caller.prospecting.search({ segment: "Barbearia", city: "São José do Rio Preto", state: "SP", sourceKeys: ["google_maps", "instagram"], prioritizeWithoutWebsite: true, requestedResults: 500 })).resolves.toEqual({ id: 81, results: [] });
+    await expect(caller.prospecting.search({ segment: "Barbearia", city: "São José do Rio Preto", state: "SP", sourceKeys: ["google_maps", "instagram"], prioritizeWithoutWebsite: true, requestedResults: 60 })).resolves.toEqual({ id: 81, results: [] });
     await expect(caller.prospecting.import({ resultIds: [901, 902, 903] })).resolves.toEqual({ imported: 2, skipped: 1 });
-    expect(db.runProspectingSearch).toHaveBeenCalledWith(7, expect.objectContaining({ segment: "Barbearia", city: "São José do Rio Preto", sourceKeys: ["google_maps", "instagram"], requestedResults: 500 }));
+    expect(db.runProspectingSearch).toHaveBeenCalledWith(7, expect.objectContaining({ segment: "Barbearia", city: "São José do Rio Preto", sourceKeys: ["google_maps", "instagram"], requestedResults: 60 }));
     expect(db.importProspectingResults).toHaveBeenCalledWith(7, [901, 902, 903], "CRM Test");
   });
 
   it("aceita uma pesquisa internacional com somente segmento e cidade", async () => {
     const caller = crmRouter.createCaller(createContext());
     await expect(caller.prospecting.search({ segment: "Barbearia", city: "Londres" })).resolves.toEqual({ id: 81, results: [] });
-    expect(db.runProspectingSearch).toHaveBeenLastCalledWith(7, expect.objectContaining({ segment: "Barbearia", city: "Londres", requestedResults: 500 }));
+    expect(db.runProspectingSearch).toHaveBeenLastCalledWith(7, expect.objectContaining({ segment: "Barbearia", city: "Londres", requestedResults: 60 }));
   });
 
   it("encaminha o filtro compacto e a exclusão em massa da aba Empresas", async () => {

@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { GOOGLE_PLACES_FIELD_MASK, normalizeGooglePlace, searchGooglePlaces, verifyGooglePlacesApiKey } from "./integrations/googlePlaces";
+import { buildSearchAreas, GOOGLE_PLACES_FIELD_MASK, normalizeGooglePlace, searchGooglePlaces, verifyGooglePlacesApiKey } from "./integrations/googlePlaces";
 
 describe("Google Places normalization", () => {
+  it("cria uma malha de 25 áreas internas para ampliar a cobertura da cidade", () => {
+    expect(buildSearchAreas({ lat: -23.55, lng: -46.63 })).toHaveLength(25);
+  });
   it("usa uma única máscara de campos para evitar detalhes individuais por empresa", () => {
     expect(GOOGLE_PLACES_FIELD_MASK).toContain("places.id");
     expect(GOOGLE_PLACES_FIELD_MASK).toContain("places.websiteUri");
@@ -50,10 +53,10 @@ describe("Google Places normalization", () => {
       expect(init?.method).toBe("POST");
       expect(init?.headers).toMatchObject({ "X-Goog-Api-Key": "server-only-key", "X-Goog-FieldMask": GOOGLE_PLACES_FIELD_MASK });
       expect(JSON.parse(String(init?.body))).toMatchObject({ textQuery: "salão de beleza em Londres", pageSize: 20 });
-      return new Response(JSON.stringify({ places: [{ id: "ChIJ-real", displayName: { text: "Salão Real" }, websiteUri: "https://salao.example" }] }), { status: 200 });
+      return new Response(JSON.stringify({ places: [{ id: "ChIJ-real", displayName: { text: "Salão Real" } }] }), { status: 200 });
     });
     await expect(searchGooglePlaces({ segment: "salão de beleza", city: "Londres", requestedResults: 500 }, "server-only-key", fetcher)).resolves.toMatchObject([{ providerPlaceId: "ChIJ-real", name: "Salão Real" }]);
-    expect(fetcher).toHaveBeenCalledTimes(10);
+    expect(fetcher).toHaveBeenCalledTimes(26);
   });
 
   it("usa apenas as páginas estritamente necessárias para atender a quantidade solicitada", async () => {
@@ -66,7 +69,7 @@ describe("Google Places normalization", () => {
     expect(JSON.parse(String(fetcher.mock.calls[2]?.[1]?.body))).toMatchObject({ pageToken: "page-2", pageSize: 1 });
   });
 
-  it("combina áreas internas, remove duplicidades e interrompe em 500 empresas reais", async () => {
+  it("combina áreas internas, remove duplicidades e interrompe em 60 empresas reais sem website", async () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       if (url.includes("geocode")) return new Response(JSON.stringify({ results: [{ geometry: { location: { lat: -23.55, lng: -46.63 } } }] }), { status: 200 });
       const body = JSON.parse(String(init?.body)) as { pageToken?: string; locationRestriction?: unknown };
@@ -78,10 +81,11 @@ describe("Google Places normalization", () => {
       }));
       return new Response(JSON.stringify({ places, ...(page < 2 ? { nextPageToken: String(page + 1) } : {}) }), { status: 200 });
     });
-    const results = await searchGooglePlaces({ segment: "barbearia", city: "São Paulo", requestedResults: 500 }, "server-only-key", fetcher);
-    expect(results).toHaveLength(500);
-    expect(new Set(results.map(result => result.providerPlaceId)).size).toBe(500);
-    expect(fetcher.mock.calls.filter(([url]) => String(url).includes("places:searchText"))).toHaveLength(27);
+    const results = await searchGooglePlaces({ segment: "barbearia", city: "São Paulo", requestedResults: 60 }, "server-only-key", fetcher);
+    expect(results).toHaveLength(60);
+    expect(new Set(results.map(result => result.providerPlaceId)).size).toBe(60);
+    expect(results.every(result => !result.website)).toBe(true);
+    expect(fetcher.mock.calls.filter(([url]) => String(url).includes("places:searchText"))).toHaveLength(6);
     expect(fetcher.mock.calls.filter(([url]) => String(url).includes("places:searchText")).every(([, init]) => Boolean(JSON.parse(String(init?.body)).locationRestriction))).toBe(true);
   });
 
@@ -96,4 +100,20 @@ describe("Google Places normalization", () => {
     const source = await Promise.all(clientFiles.map(entry => readFile(resolve(entry.parentPath, entry.name), "utf8")));
     expect(source.join("\n")).not.toContain("GOOGLE_MAPS_API_KEY");
   });
+});
+
+it("ignora resultados com website e continua nas áreas seguintes até encontrar empresas sem site", async () => {
+  let searchCalls = 0;
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes("geocode")) return new Response(JSON.stringify({ results: [{ geometry: { location: { lat: -23.55, lng: -46.63 } } }] }), { status: 200 });
+    searchCalls += 1;
+    const places = searchCalls === 1
+      ? [{ id: "ChIJ-with-site", displayName: { text: "Empresa com site" }, websiteUri: "https://example.com" }]
+      : [{ id: "ChIJ-without-site", displayName: { text: "Empresa sem site" } }];
+    return new Response(JSON.stringify({ places }), { status: 200 });
+  });
+
+  const results = await searchGooglePlaces({ segment: "clínica", city: "São Paulo", requestedResults: 1 }, "server-only-key", fetcher);
+  expect(results).toEqual([expect.objectContaining({ providerPlaceId: "ChIJ-without-site", website: undefined })]);
+  expect(searchCalls).toBe(2);
 });
