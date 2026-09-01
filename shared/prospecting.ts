@@ -16,6 +16,10 @@ export type DemoProspectingResult = {
   name: string; phone: string; whatsapp?: string; instagram?: string; website?: string; googleMapsUrl?: string; linkedinUrl?: string; sourceKey: ProspectingChannel; opportunity: "alta" | "media" | "baixa"; notes: string;
 };
 
+export function filterResultsWithoutWebsite<T extends { website?: string | null }>(results: T[]): T[] {
+  return results.filter(result => !result.website?.trim());
+}
+
 export function createDemoProspectingResults(segment: string, city: string, channels: ProspectingChannel[]): DemoProspectingResult[] {
   const selected = channels.length ? channels : ["google_maps"] as ProspectingChannel[];
   const source = (index: number) => selected[index % selected.length];

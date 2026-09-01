@@ -17,7 +17,7 @@ import {
 } from "../drizzle/schema";
 import { PIPELINE_STAGES, SOURCE_LABELS, STAGE_META, type LeadSortOption, type PipelineStage, type QualificationLevel } from "../shared/crm";
 import { automatedFollowUpForStage, automatedStageForInteraction, buildCommercialMessageSuggestion, type AutomationTaskStatus } from "../shared/commercial-automation";
-import { PROSPECTING_CHANNEL_LABELS, type ProspectingChannel } from "../shared/prospecting";
+import { filterResultsWithoutWebsite, PROSPECTING_CHANNEL_LABELS, type ProspectingChannel } from "../shared/prospecting";
 import { calculateOpportunityQualification, decideProspectingImport, removalGuard, stageChangeActivityNote, stageNotificationTitle } from "../shared/crm-rules";
 import { buildAutomationAlerts, buildFollowUpNotifications, calculateCommercialMetrics, calculatePipelineSummary } from "../shared/crm-metrics";
 import { initialWhatsAppBotState, WHATSAPP_BOT_POLICY } from "../shared/whatsapp-bot";
@@ -78,7 +78,7 @@ export async function runProspectingSearch(ownerId: number, input: ProspectingSe
   const sourceKeys = ["google_maps"] as ProspectingChannel[];
   const requestedResults = Math.min(Math.max(input.requestedResults ?? PROSPECTING_RESULT_LIMIT, 1), PROSPECTING_RESULT_LIMIT);
   const googleResults = await searchGooglePlaces({ ...input, requestedResults });
-  const realRows = googleResults.map(result => ({
+  const realRows = filterResultsWithoutWebsite(googleResults).map(result => ({
     name: result.name, segment: input.segment, address: result.address ?? null, city: result.city ?? input.city, state: result.state && result.state.length <= 2 ? result.state : null,
     phone: result.phone ?? null, whatsapp: null, instagram: null, website: result.website ?? null, googleMapsUrl: result.googleMapsUrl ?? null, linkedinUrl: null,
     sourceKey: "google_maps" as const, sourceLabel: PROSPECTING_CHANNEL_LABELS.google_maps, provider: "google_places", providerPlaceId: result.providerPlaceId,
@@ -88,7 +88,7 @@ export async function runProspectingSearch(ownerId: number, input: ProspectingSe
   const searchRows = realRows.sort((left, right) => input.prioritizeWithoutWebsite ? Number(Boolean(left.website)) - Number(Boolean(right.website)) : 0);
   const searchResult = await db.insert(prospectingSearches).values({
     ownerId, segment: input.segment, city: input.city, state: input.state ?? "", sourceKeys: JSON.stringify(sourceKeys),
-    prioritizeWithoutWebsite: input.prioritizeWithoutWebsite ?? false, requestedResults, totalFound: searchRows.length,
+    prioritizeWithoutWebsite: true, requestedResults, totalFound: searchRows.length,
     withoutWebsiteCount: searchRows.filter(result => !result.website).length, withWhatsappCount: searchRows.filter(result => Boolean(result.whatsapp)).length,
     withInstagramCount: searchRows.filter(result => Boolean(result.instagram)).length, isDemo: false,
   });

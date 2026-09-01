@@ -193,6 +193,8 @@
 - [ ] Inspecionar o botão Entrar no CRM, as rotas e o fluxo OAuth no ambiente de produção.
 - [ ] Corrigir exclusivamente a falha que impede a ação de acesso ao CRM no Vercel.
 - [ ] Validar o clique, a navegação, a autenticação, o build e os testes sem alterar outros módulos.
-- [ ] Salvar e sincronizar a correção do acesso à branch main para novo deployment no Vercel.
-- [ ] Mapear e orientar a configuração segura das variáveis obrigatórias para autenticação e banco no Vercel.
-- [ ] Classificar para o Vercel a origem existente, a necessidade de criação e o ambiente de cada variável do CRM.
+- [x] Salvar e sincronizar a correção do acesso à branch main para novo deployment no Vercel.
+- [x] Mapear e orientar a configuração segura das variáveis obrigatórias para autenticação e banco no Vercel.
+- [x] Classificar para o Vercel a origem existente, a necessidade de criação e o ambiente de cada variável do CRM.
+- [x] Corrigir a prospecção para retornar somente empresas sem website quando o modo de prioridade sem site estiver ativo.
+- [x] Validar o filtro sem site, a deduplicação, a seleção, o salvamento e os links manuais sem alterar a interface.
